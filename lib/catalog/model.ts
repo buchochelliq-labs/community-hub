@@ -13,6 +13,13 @@ export interface HubConfig {
   /** Trust tiers, lowest trust first. A tool's `tier` is one of these ids. */
   tiers: Tier[];
   tags?: { policy?: "open" | "curated" };
+  /** Rules every published version must meet. Both default to on. */
+  policy?: {
+    /** Versions are SemVer 2.0.0, listed newest first by precedence. */
+    semver?: boolean;
+    /** Files are GitHub release assets or raw files at a commit; git sources are GitHub repos at a commit. */
+    githubHosting?: boolean;
+  };
   feeds?: FeedConfig[];
 }
 

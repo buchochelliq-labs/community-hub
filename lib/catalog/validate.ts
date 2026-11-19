@@ -3,6 +3,8 @@ import type { Content, Tool, ToolEntry } from "./model";
 import { selectTools, toolRef } from "./model";
 import { getFormat } from "./formats/index";
 import { isRecord, SHA256, SLUG } from "./util";
+import { compareSemver, isSemver } from "./semver";
+import { artifactHostingProblem, isCommitSha, parseGithubArtifact, parseGithubRepo } from "./hosting";
 
 export interface Issue {
   level: "error" | "warning";
@@ -15,7 +17,16 @@ export interface Issue {
  * rules for the tools that feed selects (a tool in an IntentumDiff feed must
  * be something registry.yaml can say, and so on).
  */
-export function validate(content: Content): Issue[] {
+export interface ValidateOptions {
+  /**
+   * Versions already published, per tool ref ("ns/id"). Published versions
+   * never change, so a policy adopted after they were listed (SemVer, GitHub
+   * hosting) reports them as warnings; new and changed versions must comply.
+   */
+  published?: (ref: string) => Set<string | undefined> | undefined;
+}
+
+export function validate(content: Content, options: ValidateOptions = {}): Issue[] {
   const issues: Issue[] = [];
   const err = (where: string, message: string) => issues.push({ level: "error", where, message });
   const warn = (where: string, message: string) => issues.push({ level: "warning", where, message });
@@ -68,7 +79,11 @@ export function validate(content: Content): Issue[] {
     const ref = toolRef(entry);
     if (refs.has(ref)) err(file, `${ref} is listed twice`);
     refs.add(ref);
-    validateTool(entry, { err: (m) => err(file, m), warn: (m) => warn(file, m) });
+    validateTool(entry, { err: (m) => err(file, m), warn: (m) => warn(file, m) }, {
+      semver: hub.policy?.semver ?? true,
+      githubHosting: hub.policy?.githubHosting ?? true,
+      published: options.published?.(ref),
+    });
     if (!tierIds.has(tool.tier)) err(file, `tier ${JSON.stringify(tool.tier)} is not one of hub.yaml's tiers (${[...tierIds].join(", ")})`);
     const ns = content.namespaces.get(entry.namespace);
     if (ns?.kinds && !ns.kinds.some((k) => k.id === tool.kind)) {
@@ -95,7 +110,18 @@ export function validate(content: Content): Issue[] {
   return issues;
 }
 
-function validateTool(entry: ToolEntry, r: { err: (m: string) => void; warn: (m: string) => void }) {
+export interface ToolPolicy {
+  semver: boolean;
+  githubHosting: boolean;
+  /** Versions already published: policy findings on them are warnings. */
+  published?: Set<string | undefined>;
+}
+
+export function validateTool(
+  entry: ToolEntry,
+  r: { err: (m: string) => void; warn: (m: string) => void },
+  policy: ToolPolicy = { semver: true, githubHosting: true },
+) {
   const tool: Tool = entry.tool;
   const stem = basename(entry.file, extname(entry.file));
   if (tool.id !== stem) r.err(`id is ${JSON.stringify(tool.id)}, but the file is named ${stem}`);
@@ -137,7 +163,52 @@ function validateTool(entry: ToolEntry, r: { err: (m: string) => void; warn: (m:
     }
     for (const c of v.capabilities ?? []) if (!c?.kind) r.err(`${at}: a capability needs a kind`);
     if (v.yanked && !v.yank_reason) r.err(`${at}: a yanked version needs a yank_reason`);
+
+    // Policy findings on an already-published version are warnings.
+    const grandfathered = policy.published?.has(v.version) ?? false;
+    const p = grandfathered ? { err: (m: string) => r.warn(`${m} (published before this policy; new versions must comply)`), warn: r.warn } : r;
+    if (policy.semver) {
+      if (v.version === undefined) p.err(`${at}: every version needs a SemVer version number`);
+      else if (!isSemver(v.version)) p.err(`${at}: ${JSON.stringify(v.version)} is not SemVer 2.0.0 (MAJOR.MINOR.PATCH[-pre][+build])`);
+    }
+    if (policy.githubHosting) checkHosting(tool, v, at, p);
   });
+
+  if (policy.semver) {
+    // Newest first, by SemVer precedence; equal precedence is a duplicate.
+    const vs = tool.versions.map((v) => v.version).filter((v): v is string => typeof v === "string" && isSemver(v));
+    for (let i = 1; i < vs.length; i++) {
+      const c = compareSemver(vs[i - 1], vs[i]);
+      if (c === 0) r.err(`versions ${vs[i - 1]} and ${vs[i]} have the same precedence`);
+      else if (c < 0) r.err(`versions must be listed newest first: ${vs[i]} is listed after ${vs[i - 1]}`);
+    }
+  }
+}
+
+function checkHosting(tool: Tool, v: Tool["versions"][number], at: string, r: { err: (m: string) => void; warn: (m: string) => void }) {
+  const src = v.source;
+  let pinnedGithubSource = false;
+  if (src?.type === "git") {
+    const repo = src.repo ?? tool.repository;
+    if (!repo || !parseGithubRepo(repo)) r.err(`${at}: the git source must be a GitHub repository (repository: https://github.com/OWNER/REPO)`);
+    else if (!isCommitSha(src.ref)) r.err(`${at}: the git source must pin a full 40-character commit SHA, not ${JSON.stringify(src.ref)}`);
+    else pinnedGithubSource = true;
+  } else if (src) {
+    r.err(`${at}: a ${src.type} source is not hosted on GitHub; use a git source pinned to a commit`);
+  }
+  for (const a of v.artifacts ?? []) {
+    if (a.url !== undefined) {
+      const problem = artifactHostingProblem(a.url);
+      if (problem) { r.err(`${at}: ${problem}`); continue; }
+      const gh = parseGithubArtifact(a.url)!;
+      if (gh.kind === "release" && v.version && !gh.tag.includes(v.version.split("+")[0])) {
+        r.err(`${at}: release tag ${gh.tag} does not name version ${v.version}`);
+      }
+    } else if (!pinnedGithubSource) {
+      r.err(`${at}: artifact ${a.name} has no url, so it must come from a git source on GitHub pinned to a commit`);
+    }
+  }
+  if (!(v.artifacts ?? []).length && !pinnedGithubSource) r.err(`${at}: needs a GitHub-hosted artifact or a pinned GitHub source`);
 }
 
 export function formatIssues(issues: Issue[]): string {
