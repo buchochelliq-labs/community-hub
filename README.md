@@ -28,20 +28,23 @@ security).
 
 | Piece | State |
 |---|---|
-| Catalog model, validator (SemVer, GitHub-pinned hosting), YAML layout | done — `lib/catalog/` |
-| IntentumDiff and rs-rich adapters (import and export) | done; both round-trip byte for byte — `test/formats.test.ts` |
-| Vetter (downloads artifacts, checks SHA-256 and size, confirms commits) | done — `lib/vet.ts` |
-| Database: index, review state, votes/stars/watches/reviews/downloads/notifications, RLS | done and tested on Postgres — `supabase/` |
-| Rework publishing so approval commits to git and the database only indexes it | next (the schema still applies approvals directly; see ARCHITECTURE "Flows") |
-| Release sync (tags → vetted lock files), indexer, feed PRs | next |
-| Website pages | next |
+| Catalog model, YAML layout (listings + append-only lock files), validator (SemVer, GitHub-pinned hosting) | done — `lib/catalog/` |
+| IntentumDiff and rs-rich adapters | done; registry → catalog → feed is byte-identical — `test/` |
+| Change checker (who must approve a catalog PR) | done — `lib/catalog/change.ts` |
+| Release sync (SemVer tags + GitHub Releases → vetted versions) | done — `lib/release-sync.ts` |
+| Indexer (catalog commit → database, one transaction) | done — `lib/indexer.ts` |
+| Database: index, PR-backed review rules, community data, RLS | done and tested on Postgres — `supabase/` |
+| `catalog` CLI and the catalog repo's CI | done — `scripts/catalog.ts`, `catalog-template/` |
+| Website: browse/search, tool pages, submit, review queue, notifications | next |
+| GitHub App wiring: webhooks → submissions/index, `hub/review` status, merge, feed PRs | next |
 
 ## Development
 
 ```bash
 npm install
-npm test               # catalog, adapters, policy
+npm test               # catalog, adapters, policy, release sync (and the indexer, with PGHOST set)
 npm run test:db        # migrations + review/RLS scenario on a local Postgres
+npm run catalog        # the catalog CLI: import, validate, check, feed, sync, index
 npm run dev
 ```
 
@@ -56,7 +59,10 @@ schema and roles.
 |---|---|
 | `hub.config.ts` | This deployment: name, tiers, policies, feeds |
 | `lib/catalog/` | Model, YAML loader and writer, validator, SemVer, hosting rules, format adapters |
-| `lib/vet.ts` | Server-side vetting of new versions |
+| `lib/release-sync.ts`, `lib/github.ts` | Versions from tags and releases, vetted; GitHub calls |
+| `lib/indexer.ts` | Catalog → database |
+| `scripts/catalog.ts` | The catalog CLI |
+| `catalog-template/` | README and CI for the catalog repo |
 | `supabase/migrations/` | Schema and row-level security |
 | `supabase/tests/` | Database scenario tests |
 | `test/` | Unit tests; `test/fixtures/` holds copies of both registries |
