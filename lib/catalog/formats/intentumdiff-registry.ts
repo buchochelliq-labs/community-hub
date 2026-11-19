@@ -166,7 +166,7 @@ export const intentumdiffRegistry: Format = {
     return new Map([["registry.yaml", render(entries, s)]]);
   },
 
-  import(source, { namespace }): ImportResult {
+  import(source): ImportResult {
     const file = existsSync(source) && statSync(source).isDirectory() ? join(source, "registry.yaml") : source;
     const doc = YAML.parseDocument(readFileSync(file, "utf8"));
     const data = doc.toJS() as { version: number; plugins?: Record<string, Entry>; renderer_components?: Record<string, unknown> };

@@ -176,10 +176,23 @@ It also restricts community data to its owners, and keeps moderation powers
 - **Later, on the same catalog/index split:** pages, developer diaries and
   discussions.
 
+## Trust in the pipeline
+
+- A lock entry is trusted because it re-verifies, not because of who wrote
+  it. On every catalog PR that adds versions, the hub re-runs the release
+  sync. Each added entry must match exactly what the hub computes from GitHub
+  now: the same tag, commit, files and hashes.
+- A web submission's PR is opened by the hub's App on someone's behalf. The
+  submitter named in the PR is believed only when the App opened the PR
+  itself, so nobody can pose as a maintainer to self-publish.
+- The hub never writes to GitHub unless `CATALOG_REPO` is set explicitly.
+
 ## Stack
 
 Next.js on Vercel. Supabase provides Postgres, GitHub sign-in and row-level
-security. A GitHub App holds the access the hub needs: it reads tool repos,
+security. The server queries Postgres through Supabase's connection pooler.
+Each request runs in a transaction under the viewer's role and JWT claims,
+the way Supabase's own API does, so the same row-level security applies. A GitHub App holds the access the hub needs: it reads tool repos,
 opens and merges PRs on the catalog repo, sets the hub review status, and
 receives webhooks. Library code in `lib/catalog` has no framework
 dependencies, so the CLI, CI and the app share one validator.
