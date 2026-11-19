@@ -1,5 +1,5 @@
 import YAML from "yaml";
-import type { Content, HubConfig, Namespace, TagDef, Tool, ToolEntry } from "./model";
+import type { Content, HubConfig, Namespace, TagDef, Tool, ToolEntry, Version } from "./model";
 
 /**
  * The catalog on GitHub is a tree of YAML files:
@@ -21,8 +21,15 @@ export interface FileSource {
 export const CATALOG_DIRS = { namespaces: "namespaces", tags: "tags.yaml" } as const;
 export const namespacePath = (ns: string) => `namespaces/${ns}/namespace.yaml`;
 export const toolPath = (ns: string, id: string) => `namespaces/${ns}/tools/${id}.yaml`;
+/** The vetted, append-only record of a tool's versions. Only the release sync writes it. */
+export const lockPath = (ns: string, id: string) => `namespaces/${ns}/tools/${id}.lock.yaml`;
 
-const TOOL_FILE = /^namespaces\/([^/]+)\/tools\/([^/]+)\.(ya?ml|md)$/;
+export interface LockFile {
+  versions: Version[];
+}
+
+const TOOL_FILE = /^namespaces\/([^/]+)\/tools\/([^/.][^/]*?)\.(ya?ml|md)$/;
+const LOCK_FILE = /\.lock\.ya?ml$/;
 const NS_FILE = /^namespaces\/([^/]+)\/namespace\.yaml$/;
 
 export async function loadCatalog(source: FileSource, hub: HubConfig): Promise<Content> {
@@ -41,6 +48,7 @@ export async function loadCatalog(source: FileSource, hub: HubConfig): Promise<C
       namespaces.set(m[1], YAML.parse(await source.read(f)) as Namespace);
       continue;
     }
+    if (LOCK_FILE.test(f)) continue;
     m = TOOL_FILE.exec(f);
     if (!m) continue;
     const text = await source.read(f);
@@ -54,6 +62,9 @@ export async function loadCatalog(source: FileSource, hub: HubConfig): Promise<C
       tool = YAML.parse(text) as Tool;
     }
     tool.id ??= m[2];
+    if ((tool as { versions?: unknown }).versions !== undefined) throw new Error(`${f}: versions belong in ${lockPath(m[1], m[2])}, which the release sync writes`);
+    const lock = lockPath(m[1], m[2]);
+    tool.versions = files.includes(lock) ? ((YAML.parse(await source.read(lock)) as LockFile | null)?.versions ?? []) : [];
     tools.push({ namespace: m[1], tool: normalizeTool(tool), file: f });
   }
   // A tool whose namespace has no namespace.yaml is reported by validate().
@@ -75,8 +86,8 @@ export function normalizeTool(tool: Tool): Tool {
   return tool;
 }
 
-const TOOL_KEYS = ["id", "name", "kind", "summary", "tier", "tags", "license", "authors", "repository", "homepage", "documentation", "install", "recommended", "versions", "extensions"];
-const VERSION_KEYS = ["version", "published", "source", "artifacts", "requires", "capabilities", "permissions", "yanked", "yank_reason", "extensions"];
+const TOOL_KEYS = ["id", "name", "kind", "summary", "tier", "tags", "license", "authors", "repository", "homepage", "documentation", "install", "recommended", "releases", "extensions"];
+const VERSION_KEYS = ["version", "tag", "published", "source", "artifacts", "requires", "capabilities", "permissions", "yanked", "yank_reason", "legacy", "vetted_at", "extensions"];
 const NS_KEYS = ["id", "kind", "name", "description", "parent", "homepage", "repository", "avatar_url", "owners", "maintainers", "review_policy", "install", "kinds", "recommends", "extensions"];
 
 function ordered<T extends object>(obj: T, keys: string[]): T {
@@ -88,14 +99,20 @@ function ordered<T extends object>(obj: T, keys: string[]): T {
   return out as T;
 }
 
-/** The YAML a tool is stored as: fixed key order, so diffs stay small. */
+/** The listing file: fixed key order so diffs stay small. Versions go to the lock. */
 export function toolToYaml(tool: Tool): string {
-  const t = ordered(tool, TOOL_KEYS) as Tool & { description?: string };
-  const { description, ...rest } = t;
-  const doc = { ...rest, ...(description ? { description } : {}) } as Record<string, unknown>;
-  doc.versions = tool.versions.map((v) => ordered(v, VERSION_KEYS));
+  const { description, versions: _versions, ...rest } = ordered(tool, TOOL_KEYS) as Tool & { description?: string };
+  const doc: Record<string, unknown> = { ...rest, ...(description ? { description } : {}) };
   if (!tool.tags.length) delete doc.tags;
   return YAML.stringify(doc, { lineWidth: 0 });
+}
+
+const LOCK_HEADER =
+  "# Written by the hub's release sync from this tool's git tags and GitHub Releases.\n" +
+  "# Append-only: a recorded version is never edited or removed, only yanked.\n";
+
+export function lockToYaml(versions: Version[]): string {
+  return LOCK_HEADER + YAML.stringify({ versions: versions.map((v) => ordered(v, VERSION_KEYS)) }, { lineWidth: 0 });
 }
 
 export function namespaceToYaml(ns: Namespace): string {

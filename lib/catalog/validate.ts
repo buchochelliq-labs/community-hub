@@ -64,6 +64,17 @@ export function validate(content: Content, options: ValidateOptions = {}): Issue
       if (seen.has(p)) { err(where, `parent chain loops through ${p}`); break; }
       seen.add(p);
     }
+    const login = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+    for (const who of [...(ns.owners ?? []), ...(ns.maintainers ?? [])]) {
+      if (!login.test(who)) err(where, `${JSON.stringify(who)} is not a GitHub login`);
+    }
+    if (ns.review_policy !== undefined && ns.review_policy !== "maintainers" && ns.review_policy !== "review") {
+      err(where, "review_policy must be maintainers or review");
+    }
+    for (const r of ns.recommends ?? []) {
+      if (!content.tools.some((t) => toolRef(t) === r.tool)) err(where, `recommends ${r.tool}, which is not listed`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.since ?? ""))) err(where, `recommendation of ${r.tool}: since must be YYYY-MM-DD`);
+    }
     const kindIds = new Set<string>();
     for (const k of ns.kinds ?? []) {
       if (!SLUG.test(k.id)) err(where, `kind ${JSON.stringify(k.id)} is not a lowercase slug`);
@@ -137,6 +148,14 @@ export function validateTool(
   for (const f of ["repository", "homepage", "documentation"] as const) {
     if (tool[f] !== undefined && !/^https:\/\//.test(tool[f]!)) r.err(`${f} must be an https:// URL`);
   }
+  if (tool.releases) {
+    const rel = tool.releases;
+    if (typeof rel.tag !== "string" || !rel.tag.includes("{version}")) r.err("releases.tag must contain {version}, e.g. v{version}");
+    const repo = rel.repository ?? tool.repository;
+    if (policy.githubHosting && (!repo || !parseGithubRepo(repo))) r.err("releases come from a GitHub repository: set repository or releases.repository");
+  } else if (policy.githubHosting) {
+    r.warn("no releases config: the release sync cannot find new versions");
+  }
   if (tool.recommended && !/^\d{4}-\d{2}-\d{2}$/.test(tool.recommended.since ?? "")) r.err("recommended.since must be YYYY-MM-DD");
   if (tool.extensions !== undefined && !isRecord(tool.extensions)) r.err("extensions must be a mapping of format id to data");
 
@@ -165,7 +184,7 @@ export function validateTool(
     if (v.yanked && !v.yank_reason) r.err(`${at}: a yanked version needs a yank_reason`);
 
     // Policy findings on an already-published version are warnings.
-    const grandfathered = policy.published?.has(v.version) ?? false;
+    const grandfathered = v.legacy === true || (policy.published?.has(v.version) ?? false);
     const p = grandfathered ? { err: (m: string) => r.warn(`${m} (published before this policy; new versions must comply)`), warn: r.warn } : r;
     if (policy.semver) {
       if (v.version === undefined) p.err(`${at}: every version needs a SemVer version number`);

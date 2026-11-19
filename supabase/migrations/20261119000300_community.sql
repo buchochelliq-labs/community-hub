@@ -248,9 +248,9 @@ begin
   if tg_op = 'INSERT' then
     -- The tool's maintainers hear about every new review.
     insert into public.notifications (user_id, type, tool_id, namespace_id, actor_id, data)
-    select m.user_id, 'new_review', new.tool_id, ns, new.user_id, jsonb_build_object('review_id', new.id, 'rating', new.rating)
-    from public.namespace_members m
-    where m.namespace_id = ns and m.role in ('maintainer', 'owner') and m.user_id <> new.user_id;
+    select distinct p.id, 'new_review', new.tool_id, ns, new.user_id, jsonb_build_object('review_id', new.id, 'rating', new.rating)
+    from public.namespace_people np join public.profiles p on p.github_login = np.github_login
+    where np.namespace_id = ns and p.id <> new.user_id;
   elsif new.reply is distinct from old.reply and new.reply is not null then
     insert into public.notifications (user_id, type, tool_id, namespace_id, actor_id, data)
     values (new.user_id, 'review_reply', new.tool_id, ns, new.reply_by, jsonb_build_object('review_id', new.id));
@@ -267,21 +267,20 @@ declare
   s public.submissions;
 begin
   select * into s from public.submissions where id = new.submission_id;
-  if new.action in ('submit', 'revise') and s.status = 'pending' then
-    -- Ask the people who can review it.
-    insert into public.notifications (user_id, type, namespace_id, submission_id, actor_id, data)
-    select distinct u, 'submission_pending', s.namespace_id, s.id, new.actor_id, jsonb_build_object('title', s.title)
-    from (
-      select m.user_id u from public.namespace_members m
-      where m.namespace_id = s.namespace_id and m.role in ('maintainer', 'owner') and not public.needs_moderator(s.flags)
-      union
-      select p.id from public.profiles p where p.hub_role in ('moderator', 'admin') and public.needs_moderator(s.flags)
-    ) r where u <> s.author_id;
-  elsif new.actor_id is distinct from s.author_id then
+  if new.action in ('opened', 'updated') then
+    -- Ask the people who can clear what still blocks it.
+    insert into public.notifications (user_id, type, submission_id, data)
+    select distinct p.id, 'submission_pending', s.id, jsonb_build_object('title', s.title, 'pr', s.pr_number)
+    from public.profiles p, jsonb_array_elements(s.flags) f
+    where p.id is distinct from s.author_id
+      and not public.self_cleared(s, f)
+      and public.can_cover(p.id, f ->> 'namespace', f ->> 'needs')
+      and (f ->> 'needs' = 'moderator' or not public.is_moderator(p.id) or public.is_maintainer(f ->> 'namespace', p.id));
+  elsif s.author_id is not null and new.actor_id is distinct from s.author_id then
     -- Tell the author what happened to it.
-    insert into public.notifications (user_id, type, namespace_id, submission_id, actor_id, data)
-    values (s.author_id, 'submission_update', s.namespace_id, s.id, new.actor_id,
-            jsonb_build_object('action', new.action, 'title', s.title));
+    insert into public.notifications (user_id, type, submission_id, actor_id, data)
+    values (s.author_id, 'submission_update', s.id, new.actor_id,
+            jsonb_build_object('action', new.action, 'title', s.title, 'pr', s.pr_number));
   end if;
   return null;
 end $$;

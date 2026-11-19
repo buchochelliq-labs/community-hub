@@ -62,7 +62,19 @@ export interface Namespace {
   parent?: string;
   homepage?: string;
   repository?: string;
+  avatar_url?: string;
+  /** GitHub logins. Owners manage people; maintainers review and publish. */
+  owners?: string[];
   maintainers?: string[];
+  /** Set by hub moderators: this namespace is who it says it is. */
+  verified?: boolean;
+  /**
+   * 'maintainers': a maintainer's own unflagged change passes review without a
+   * second person. 'review': every change needs someone other than its author.
+   */
+  review_policy?: "maintainers" | "review";
+  /** Tools this namespace vouches for: "Recommended by <name>". */
+  recommends?: Recommendation[];
   /** Tool kinds listed here. When present, every tool's kind must be one. */
   kinds?: KindDef[];
   /** Shown on a tool's page; `{id}` and `{name}` are replaced. */
@@ -70,10 +82,19 @@ export interface Namespace {
   extensions?: Record<string, unknown>;
 }
 
+export interface Recommendation {
+  /** "namespace/tool". */
+  tool: string;
+  note?: string;
+  since: string;
+}
+
 export interface KindDef {
   id: string;
   label: string;
   description?: string;
+  /** Install instructions for this kind; overrides the namespace's. */
+  install?: string;
 }
 
 /** A tag in the curated vocabulary (content/tags.yaml). */
@@ -102,15 +123,48 @@ export interface Tool {
   repository?: string;
   homepage?: string;
   documentation?: string;
+  /** Install instructions; overrides the kind's and the namespace's. */
+  install?: string;
   recommended?: { since: string; note?: string };
-  /** Newest first. */
+  /** Where versions come from: SemVer tags and GitHub Releases in a repo. */
+  releases?: ReleaseConfig;
+  /**
+   * Newest first. Not written in the listing: the loader reads them from the
+   * tool's lock file, which only the release sync appends to.
+   */
   versions: Version[];
   extensions?: Record<string, unknown>;
 }
 
+/**
+ * How the release sync finds a tool's versions. `{version}` in `tag` marks the
+ * SemVer part ("v{version}", "textcase-v{version}"); `assets` are globs over
+ * the release's files ("*.wasm", "{id}-{version}.ini").
+ */
+export interface ReleaseConfig {
+  /** Defaults to the tool's repository. */
+  repository?: string;
+  tag: string;
+  assets?: string[];
+  /** Per-version metadata in the tool repo, read at the tagged commit. */
+  manifest?: string;
+}
+
+export const DEFAULT_MANIFEST = ".hub/tool.yaml";
+
 export interface Version {
-  /** May be absent for tools pinned by source ref only. */
+  /** SemVer. Absent only on legacy versions imported from a registry that had none. */
   version?: string;
+  /** The git tag this version was released as. */
+  tag?: string;
+  /**
+   * Imported from a registry before the hub's policies applied: listed and
+   * installable, but not vetted by the release sync. Policy findings on it
+   * are warnings.
+   */
+  legacy?: boolean;
+  /** When the release sync vetted it. */
+  vetted_at?: string;
   published?: string;
   source?: Source;
   artifacts?: Artifact[];

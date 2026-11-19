@@ -4,10 +4,10 @@
 \set ON_ERROR_STOP on
 \o /dev/null
 
--- Act as a signed-in user, or as the app server.
 create function pg_temp.uid(name text) returns uuid language sql security definer as $$
   select id from auth.users where email = name || '@test'
 $$;
+-- Act as a signed-in user, or as the app server.
 create function pg_temp.as_user(name text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', pg_temp.uid(name)::text, false);
@@ -34,123 +34,156 @@ end $$;
 create function pg_temp.notified(who text, kind text) returns boolean language sql security definer as $$
   select exists (select 1 from public.notifications where user_id = pg_temp.uid(who) and type = kind)
 $$;
+create function pg_temp.status(n int) returns text language sql security definer as $$
+  select status::text from public.submissions where pr_number = n
+$$;
+create function pg_temp.sid(n int) returns uuid language sql security definer as $$
+  select id from public.submissions where pr_number = n
+$$;
+-- A submission as the webhook handler records it.
+create function pg_temp.pr(n int, author text, src public.submission_source, flags jsonb, issues jsonb default '[]')
+returns void language plpgsql security definer as $$
+begin
+  insert into public.submissions (pr_number, pr_url, head_sha, title, source, author_login, author_id, flags, issues, namespaces)
+  values (n, 'https://github.com/x/catalog/pull/' || n, repeat('a', 40), 'PR ' || n, src, author, pg_temp.uid(author), flags, issues,
+          array(select distinct f ->> 'namespace' from jsonb_array_elements(flags) f));
+  perform public.record_pr_event(pg_temp.sid(n), 'opened', repeat('a', 40), author);
+end $$;
 grant execute on all functions in schema pg_temp to authenticated, service_role;
 
 insert into auth.users (email, raw_user_meta_data) values
   ('alice@test', '{"user_name": "alice"}'),
   ('bob@test', '{"user_name": "bob"}'),
+  ('carol@test', '{"user_name": "Carol"}'),
   ('mod@test', '{"user_name": "mod"}'),
-  ('carol@test', '{"user_name": "alice"}');
+  -- Not a GitHub sign-in: a name but no GitHub login.
+  ('eve@test', '{"preferred_username": "alice"}');
 update public.profiles set hub_role = 'moderator' where username = 'mod';
-select pg_temp.ok((select username from public.profiles where id = pg_temp.uid('carol')) = 'alice-1', 'usernames are made unique');
+select pg_temp.ok((select username from public.profiles where id = pg_temp.uid('eve')) = 'alice-1', 'usernames are made unique');
+select pg_temp.ok((select github_login from public.profiles where id = pg_temp.uid('carol')) = 'carol', 'GitHub login recorded');
 
--- Alice creates an organization and a project in it; she owns both.
+-- The indexer writes the catalog index (as the table owner here).
+insert into public.namespaces (id, kind, name, verified, review_policy) values ('labs', 'organization', 'Labs', true, 'maintainers');
+insert into public.namespaces (id, kind, name, parent_id, review_policy) values ('proj', 'project', 'Proj', 'labs', 'maintainers');
+insert into public.namespaces (id, kind, name, review_policy) values ('strict', 'publisher', 'Strict', 'review');
+insert into public.namespace_people values ('labs', 'alice', 'owner'), ('proj', 'carol', 'maintainer'), ('strict', 'carol', 'owner');
+insert into public.tools (namespace_id, slug, name, kind, summary) values ('proj', 'widget', 'Widget', 'plugin', 'Does widget things');
+insert into public.tool_versions (tool_id, version, tag, commit_sha, sort_key, data)
+select id, v, 'v' || v, repeat(k::text, 40), k, '{}' from public.tools, (values ('1.0.0', 1), ('1.1.0', 2)) as x(v, k);
+
 select pg_temp.as_user('alice');
-insert into public.namespaces (id, kind, name, created_by) values ('labs', 'organization', 'Labs', pg_temp.uid('alice'));
-insert into public.namespaces (id, kind, name, parent_id, created_by) values ('proj', 'project', 'Proj', 'labs', pg_temp.uid('alice'));
-select pg_temp.ok(public.namespace_role_of('labs') = 'owner', 'creator owns the namespace');
-select pg_temp.fails($$update public.namespaces set verified = true where id = 'labs'$$, 'only hub moderators');
+select pg_temp.ok(public.is_maintainer('proj') and public.is_owner('proj'), 'an organization owner maintains its projects');
+select pg_temp.as_user('carol');
+select pg_temp.ok(public.is_maintainer('proj') and not public.is_owner('proj'), 'a project maintainer is not its owner');
 
--- Bob cannot write the catalog directly, nor fake a submission.
+-- Nobody but the indexer writes the index, or fakes review state.
 select pg_temp.as_user('bob');
 select pg_temp.fails($$insert into public.tools (namespace_id, slug, name, kind, summary) values ('proj', 'x', 'x', 'x', 'x')$$, 'row-level security');
-select pg_temp.fails($$insert into public.submissions (namespace_id, slug, action, proposed, title, author_id) values ('proj', 'x', 'create', '{}', 't', auth.uid())$$, 'row-level security');
-update public.namespaces set name = 'pwned' where id = 'labs';
+select pg_temp.fails($$insert into public.namespaces (id, name) values ('mine', 'Mine')$$, 'row-level security');
+select pg_temp.fails($$insert into public.submissions (pr_number, pr_url, head_sha, title, source, author_login) values (99, 'u', repeat('a', 40), 't', 'web', 'bob')$$, 'row-level security');
+select pg_temp.fails($$select public.record_pr_event(gen_random_uuid(), 'merged', repeat('a', 40))$$, 'permission denied');
+select pg_temp.fails($$update public.profiles set github_login = 'alice' where id = auth.uid()$$, 'row-level security');
+update public.namespaces set name = 'pwned';
 reset role;
-select pg_temp.ok((select name from public.namespaces where id = 'labs') = 'Labs', 'outsiders cannot edit a namespace');
+select pg_temp.ok((select name from public.namespaces where id = 'labs') = 'Labs', 'the index is read-only to users');
 
--- Bob watches the project.
 select pg_temp.as_user('bob');
 insert into public.watches (namespace_id) values ('proj');
 
--- 1. A maintainer's own change publishes on submit (review_policy = maintainers).
+-- 1. An outsider's change needs a maintainer who is not the author, on the current head.
 select pg_temp.as_server();
-insert into public.submissions (namespace_id, slug, action, proposed, title, author_id) values
-  ('proj', 'widget', 'create', $${"id": "widget", "name": "Widget", "kind": "plugin", "summary": "Does widget things",
-     "tags": ["ui"], "tier": "community",
-     "versions": [{"version": "1.0.0", "published": "2026-11-01",
-       "artifacts": [{"url": "https://example.com/w-1.0.0.wasm", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 10}]}]}$$,
-   'Add widget', pg_temp.uid('alice'));
-select pg_temp.ok((select status from public.submissions where slug = 'widget') = 'published', 'maintainer change auto-publishes');
-select pg_temp.ok((select count(*) from public.tool_versions) = 1, 'version written');
-select pg_temp.ok(pg_temp.notified('bob', 'new_tool'), 'namespace watcher told of the new tool');
-
--- 2. An outsider's change waits for a maintainer, who is not the author.
-insert into public.submissions (namespace_id, slug, tool_id, action, proposed, base, base_updated_at, title, author_id)
-select 'proj', 'widget', id, 'update',
-  $${"id": "widget", "name": "Widget", "kind": "plugin", "summary": "Does widget things, faster",
-     "tags": ["ui"], "tier": "community",
-     "versions": [{"version": "1.1.0", "artifacts": [{"url": "https://example.com/w-1.1.0.wasm", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "size": 11}]},
-                  {"version": "1.0.0", "published": "2026-11-01", "artifacts": [{"url": "https://example.com/w-1.0.0.wasm", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 10}]}]}$$,
-  null, updated_at, 'Faster widget', pg_temp.uid('bob')
-from public.tools where slug = 'widget';
-select pg_temp.ok((select status from public.submissions where title = 'Faster widget') = 'pending', 'outsider change waits');
-select pg_temp.ok((select 'outside-contributor' = any (flags) from public.submissions where title = 'Faster widget'), 'flagged as outside contribution');
-select pg_temp.ok(pg_temp.notified('alice', 'submission_pending'), 'maintainer asked to review');
-
+select pg_temp.pr(1, 'bob', 'web', '[{"code": "listing-change", "namespace": "proj", "needs": "maintainer", "message": "widget changes"}]');
+select pg_temp.ok(pg_temp.status(1) = 'open', 'outsider change waits');
+select pg_temp.ok(pg_temp.notified('carol', 'submission_pending') and pg_temp.notified('alice', 'submission_pending'), 'maintainers asked to review');
+select pg_temp.ok(not pg_temp.notified('mod', 'submission_pending'), 'moderators are not asked about maintainer-level changes');
 select pg_temp.as_user('bob');
-select pg_temp.fails($$select public.review_submission((select id from public.submissions where title = 'Faster widget'), 'approve')$$, 'your own submission');
+select pg_temp.fails($$select public.review_submission(pg_temp.sid(1), 'approve')$$, 'your own submission');
+select pg_temp.as_user('eve');
+select pg_temp.fails($$select public.review_submission(pg_temp.sid(1), 'approve')$$, 'not one of the people');
 select pg_temp.as_user('carol');
-select pg_temp.fails($$select public.review_submission((select id from public.submissions where title = 'Faster widget'), 'approve')$$, 'only the namespace''s maintainers');
-select pg_temp.as_user('alice');
-select public.review_submission((select id from public.submissions where title = 'Faster widget'), 'request_changes', 'Please add a changelog');
+select public.review_submission(pg_temp.sid(1), 'request_changes', 'Add a changelog');
+select pg_temp.ok(pg_temp.status(1) = 'changes_requested', 'changes requested');
 select pg_temp.ok(pg_temp.notified('bob', 'submission_update'), 'author told of the review');
-select public.review_submission((select id from public.submissions where title = 'Faster widget'), 'approve', 'Thanks!');
-reset role;
-select pg_temp.ok((select status from public.submissions where title = 'Faster widget') = 'published', 'approved change is published');
-select pg_temp.ok((select summary from public.tools where slug = 'widget') = 'Does widget things, faster', 'tool updated');
-select pg_temp.ok((select array_agg(version order by sort_key desc) from public.tool_versions) = array['1.1.0', '1.0.0'], 'versions newest first');
-select pg_temp.ok(pg_temp.notified('bob', 'new_version'), 'watcher told of the new version');
-
--- 3. Raising a tier needs a moderator, even for the namespace's owner.
+-- Bob pushes a fix: review starts again on the new head.
 select pg_temp.as_server();
-insert into public.submissions (namespace_id, slug, tool_id, action, proposed, base_updated_at, base, title, author_id)
-select 'proj', 'widget', id, 'update',
-  jsonb_set((select proposed from public.submissions where title = 'Faster widget'), '{tier}', '"reviewed"'),
-  updated_at, jsonb_build_object('tier', tier), 'Promote widget', pg_temp.uid('alice')
-from public.tools where slug = 'widget';
-select pg_temp.ok((select status from public.submissions where title = 'Promote widget') = 'pending', 'tier raise is not auto-published');
+select public.record_pr_event(pg_temp.sid(1), 'updated', repeat('b', 40), 'bob');
+select pg_temp.ok(pg_temp.status(1) = 'open', 'new commits re-open review');
 select pg_temp.as_user('alice');
-select pg_temp.fails($$select public.review_submission((select id from public.submissions where title = 'Promote widget'), 'approve')$$, 'your own submission');
-select pg_temp.as_user('mod');
-select public.review_submission((select id from public.submissions where title = 'Promote widget'), 'approve');
-reset role;
-select pg_temp.ok((select tier from public.tools where slug = 'widget') = 'reviewed', 'moderator approved the tier');
-
--- 4. A listed version is never deleted, and nothing with errors publishes.
+select public.review_submission(pg_temp.sid(1), 'approve', 'Thanks!');
+select pg_temp.ok(pg_temp.status(1) = 'approved', 'a maintainer approved the current head');
+select pg_temp.ok(cardinality(public.review_blockers(pg_temp.sid(1))) = 0, 'nothing blocks it');
+-- ...and another push needs approving again.
 select pg_temp.as_server();
-select pg_temp.fails($$insert into public.submissions (namespace_id, slug, tool_id, action, proposed, title, author_id)
-  select 'proj', 'widget', id, 'update', '{"id": "widget", "name": "W", "kind": "plugin", "summary": "s", "tier": "reviewed", "versions": []}',
-  'Drop versions', pg_temp.uid('alice') from public.tools where slug = 'widget'$$, 'cannot be removed');
-insert into public.submissions (namespace_id, slug, action, proposed, issues, title, author_id) values
-  ('proj', 'broken', 'create', '{"id": "broken", "name": "B", "kind": "plugin", "summary": "s", "tier": "community", "versions": []}',
-   '[{"level": "error", "where": "x", "message": "bad"}]', 'Broken', pg_temp.uid('alice'));
-select pg_temp.ok((select status from public.submissions where title = 'Broken') = 'pending', 'errors block auto-publish');
-select pg_temp.as_user('mod');
-select pg_temp.fails($$select public.review_submission((select id from public.submissions where title = 'Broken'), 'approve')$$, 'validation errors');
+select public.record_pr_event(pg_temp.sid(1), 'updated', repeat('c', 40), 'bob');
+select pg_temp.ok(pg_temp.status(1) = 'open' and not public.review_satisfied(pg_temp.sid(1)), 'an approval is for the commit it was given on');
+select pg_temp.as_user('carol');
+select public.review_submission(pg_temp.sid(1), 'approve');
+select pg_temp.as_server();
+select public.record_pr_event(pg_temp.sid(1), 'merged', repeat('d', 40));
+select pg_temp.ok(pg_temp.status(1) = 'merged', 'merged');
 
--- 5. Community signals and their counters.
+-- 2. A trusted namespace's maintainer self-publishes an unflagged change.
+select pg_temp.pr(2, 'carol', 'web', '[{"code": "listing-change", "namespace": "proj", "needs": "maintainer", "message": "m"}]');
+select pg_temp.ok(pg_temp.status(2) = 'approved', 'maintainer change passes on its own under review_policy maintainers');
+-- ...but not where every change needs a second person.
+select pg_temp.pr(3, 'carol', 'web', '[{"code": "listing-change", "namespace": "strict", "needs": "maintainer", "message": "m"}]');
+select pg_temp.ok(pg_temp.status(3) = 'open', 'review_policy review needs another person');
+
+-- 3. A tier raise needs a moderator, whoever asks.
+select pg_temp.pr(4, 'alice', 'web', '[{"code": "listing-change", "namespace": "proj", "needs": "maintainer", "message": "m"},
+  {"code": "tier-raise", "namespace": "proj", "needs": "moderator", "message": "widget: community -> reviewed"}]');
+select pg_temp.ok(pg_temp.status(4) = 'open', 'tier raise waits');
+select pg_temp.ok(pg_temp.notified('mod', 'submission_pending'), 'moderator asked');
+select pg_temp.as_user('carol');
+select public.review_submission(pg_temp.sid(4), 'approve');
+select pg_temp.ok(pg_temp.status(4) = 'open', 'a maintainer alone cannot clear a tier raise');
+select pg_temp.ok(public.review_blockers(pg_temp.sid(4))::text like '%needs a moderator%', 'blocker names the moderator');
+select pg_temp.as_user('mod');
+select public.review_submission(pg_temp.sid(4), 'approve');
+select pg_temp.ok(pg_temp.status(4) = 'approved', 'moderator cleared it');
+
+-- 4. New versions from the release sync.
+select pg_temp.as_server();
+select pg_temp.pr(5, 'hub-release-sync', 'release-sync', '[{"code": "versions-added", "namespace": "proj", "needs": "maintainer", "message": "widget: 1.2.0"}]');
+select pg_temp.ok(pg_temp.status(5) = 'approved', 'release sync versions pass in a trusted namespace');
+select pg_temp.pr(6, 'hub-release-sync', 'release-sync', '[{"code": "versions-added", "namespace": "strict", "needs": "maintainer", "message": "x: 1.0.0"}]');
+select pg_temp.ok(pg_temp.status(6) = 'open', '...and wait for a maintainer elsewhere');
+
+-- 5. Nothing with errors passes.
+select pg_temp.pr(7, 'carol', 'web', '[{"code": "listing-change", "namespace": "proj", "needs": "maintainer", "message": "m"}]',
+  '[{"level": "error", "where": "vet", "message": "SHA-256 mismatch"}]');
+select pg_temp.ok(pg_temp.status(7) = 'open', 'errors block self-publish');
+select pg_temp.as_user('alice');
+select pg_temp.fails($$select public.review_submission(pg_temp.sid(7), 'approve')$$, 'fix the errors');
+
+-- 6. Community signals and their counters.
 select pg_temp.as_user('bob');
 insert into public.tool_votes (tool_id, value) select id, 1 from public.tools where slug = 'widget';
 insert into public.tool_stars (tool_id) select id from public.tools where slug = 'widget';
 insert into public.watches (tool_id) select id from public.tools where slug = 'widget';
 insert into public.reviews (tool_id, rating, title, body) select id, 4, 'Good', 'Works well' from public.tools where slug = 'widget';
-select pg_temp.as_user('carol');
+select pg_temp.as_user('eve');
 insert into public.tool_votes (tool_id, value) select id, -1 from public.tools where slug = 'widget';
 insert into public.review_votes (review_id) select id from public.reviews;
 update public.reviews set helpful = 100; -- not hers: RLS matches no rows
 update public.reviews set reply = 'hi'; -- not a maintainer: no rows
-select pg_temp.as_user('alice');
+select pg_temp.as_user('carol');
 select pg_temp.fails($$insert into public.reviews (tool_id, rating) select id, 5 from public.tools where slug = 'widget'$$, 'row-level security');
 update public.reviews set reply = 'Thanks for the review!';
 select pg_temp.as_user('bob');
 update public.reviews set helpful = 100;
+select pg_temp.fails($$update public.reviews set reply = 'self-reply'$$, 'only the tool''s maintainers can reply');
 reset role;
 select pg_temp.ok((select (upvotes, downvotes, stars, watchers, rating_count, rating_sum) = (1, 1, 1, 1, 1, 4) from public.tools where slug = 'widget'), 'counters kept');
 select pg_temp.ok((select helpful from public.reviews) = 1, 'helpful is counted, not set');
 select pg_temp.ok((select reply from public.reviews) = 'Thanks for the review!', 'only the maintainer replied');
-select pg_temp.ok(pg_temp.notified('alice', 'new_review'), 'maintainer told of the review');
+select pg_temp.ok(pg_temp.notified('carol', 'new_review'), 'maintainer told of the review');
 select pg_temp.ok(pg_temp.notified('bob', 'review_reply'), 'reviewer told of the reply');
+
+-- New versions reach watchers (the indexer inserting a version).
+select pg_temp.as_server();
+insert into public.tool_versions (tool_id, version, sort_key, data) select id, '1.2.0', 3, '{}' from public.tools where slug = 'widget';
+select pg_temp.ok(pg_temp.notified('bob', 'new_version'), 'watcher told of the new version');
 
 select pg_temp.as_server();
 select public.record_download((select id from public.tool_versions where version = '1.1.0'));
@@ -159,15 +192,12 @@ reset role;
 select pg_temp.ok((select downloads from public.tools where slug = 'widget') = 2, 'downloads counted');
 select pg_temp.as_user('bob');
 select pg_temp.fails($$select public.record_download((select id from public.tool_versions limit 1))$$, 'permission denied');
-select pg_temp.ok((select score from public.tool_cards where slug = 'widget') = 0 and (select latest_version from public.tool_cards where slug = 'widget') = '1.1.0', 'tool_cards view');
+select pg_temp.ok((select score from public.tool_cards where slug = 'widget') = 0 and (select latest_version from public.tool_cards where slug = 'widget') = '1.2.0', 'tool_cards view');
 select pg_temp.ok((select count(*) from public.notifications) = (select count(*) from public.notifications where user_id = auth.uid()), 'only own notifications visible');
 
--- 6. Recommendations come from a namespace's maintainers.
-select pg_temp.fails($$insert into public.recommendations (tool_id, by_namespace_id, created_by) select id, 'labs', auth.uid() from public.tools where slug = 'widget'$$, 'row-level security');
-select pg_temp.as_user('alice');
-insert into public.recommendations (tool_id, by_namespace_id, note, created_by) select id, 'labs', 'Our pick', auth.uid() from public.tools where slug = 'widget';
+reset role;
+insert into public.recommendations (tool_id, by_namespace_id, note) select id, 'labs', 'Our pick' from public.tools where slug = 'widget';
 select pg_temp.ok((select recommended_by from public.tool_cards where slug = 'widget') = array['labs'], 'recommended by labs');
 
-reset role;
 \o
 \echo review_flow: all checks passed

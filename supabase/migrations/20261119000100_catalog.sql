@@ -1,9 +1,10 @@
--- Catalog: people, namespaces (publishers, organizations, projects, groups),
--- tags, tiers, tools and their versions.
+-- The catalog index: people, namespaces (publishers, organizations, projects,
+-- groups), tags, tiers, tools, versions and recommendations.
 --
--- Nobody writes tools or tool_versions directly. Every change is a
--- submission (next migration) that a reviewer approves, and
--- publish_submission() applies it. Reads are public.
+-- The catalog itself is YAML in a git repo on GitHub (docs/ARCHITECTURE.md).
+-- These tables are a searchable copy of it, written only by the indexer
+-- (service role) from a catalog commit; nobody else writes them. Reads are
+-- public.
 
 create extension if not exists pg_trgm;
 
@@ -17,6 +18,9 @@ create table public.profiles (
   display_name text,
   avatar_url text,
   bio text,
+  -- The GitHub login this account signed in with: the catalog names
+  -- owners and maintainers by GitHub login.
+  github_login text unique,
   hub_role public.hub_role not null default 'member',
   created_at timestamptz not null default now()
 );
@@ -40,8 +44,8 @@ begin
     n := n + 1;
     candidate := base || '-' || n;
   end loop;
-  insert into public.profiles (id, username, display_name, avatar_url)
-  values (new.id, candidate,
+  insert into public.profiles (id, username, github_login, display_name, avatar_url)
+  values (new.id, candidate, lower(new.raw_user_meta_data ->> 'user_name'),
           coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
           new.raw_user_meta_data ->> 'avatar_url');
   return new;
@@ -69,16 +73,15 @@ create table public.namespaces (
   avatar_url text,
   -- Shown on every tool page here; {id} {name} {namespace} {version} are filled in.
   install_template text,
-  -- Who must approve changes here: 'maintainers' lets a namespace's own
-  -- maintainers publish their changes on submit (still validated, still
-  -- logged); 'review' needs another person's approval for every change.
+  -- 'maintainers': a maintainer's own unflagged change passes review without
+  -- a second person. 'review': every change needs someone else's approval.
   review_policy text not null default 'maintainers' check (review_policy in ('maintainers', 'review')),
-  -- Set by hub moderators only: this namespace is who it says it is.
+  -- This namespace is who it says it is (changed only with a moderator's approval).
   verified boolean not null default false,
   -- Per-format settings (e.g. the IntentumDiff registry's name prefix).
   extensions jsonb not null default '{}',
-  created_by uuid references public.profiles (id) on delete set null,
-  created_at timestamptz not null default now()
+  catalog_path text,
+  indexed_at timestamptz not null default now()
 );
 
 create table public.namespace_kinds (
@@ -90,20 +93,23 @@ create table public.namespace_kinds (
   primary key (namespace_id, id)
 );
 
-create type public.namespace_role as enum ('member', 'maintainer', 'owner');
+create type public.namespace_role as enum ('maintainer', 'owner');
 
-create table public.namespace_members (
+-- owners/maintainers from namespace.yaml, by GitHub login, so a person can be
+-- named before they ever sign in to the hub.
+create table public.namespace_people (
   namespace_id text not null references public.namespaces (id) on delete cascade,
-  user_id uuid not null references public.profiles (id) on delete cascade,
-  role public.namespace_role not null default 'member',
-  created_at timestamptz not null default now(),
-  primary key (namespace_id, user_id)
+  github_login text not null,
+  role public.namespace_role not null,
+  primary key (namespace_id, github_login)
 );
 
 create function public.namespace_role_of(ns text, uid uuid default auth.uid())
 returns public.namespace_role
 language sql stable security definer set search_path = public as $$
-  select role from public.namespace_members where namespace_id = ns and user_id = uid
+  select max(np.role) from public.namespace_people np
+  join public.profiles p on p.github_login = np.github_login
+  where np.namespace_id = ns and p.id = uid
 $$;
 
 -- Maintainer of `ns` or of any namespace above it (an organization's
@@ -116,37 +122,24 @@ language sql stable security definer set search_path = public as $$
     select n.id, n.parent_id from public.namespaces n join up on n.id = up.parent_id
   )
   select uid is not null and exists (
-    select 1 from public.namespace_members m join up on m.namespace_id = up.id
-    where m.user_id = uid and m.role in ('maintainer', 'owner'))
+    select 1 from public.namespace_people np join up on np.namespace_id = up.id
+    join public.profiles p on p.github_login = np.github_login
+    where p.id = uid)
 $$;
 
--- Whoever creates a namespace owns it.
-create function public.handle_new_namespace() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  if new.created_by is not null then
-    insert into public.namespace_members (namespace_id, user_id, role)
-    values (new.id, new.created_by, 'owner') on conflict do nothing;
-  end if;
-  return new;
-end $$;
-
-create trigger on_namespace_created after insert on public.namespaces
-  for each row execute function public.handle_new_namespace();
-
--- Only moderators set `verified`; nobody renames an id.
-create function public.guard_namespace_update() returns trigger
-language plpgsql set search_path = public as $$
-begin
-  if new.id <> old.id then raise exception 'a namespace id cannot change'; end if;
-  if new.verified <> old.verified and not public.is_moderator() and auth.uid() is not null then
-    raise exception 'only hub moderators can verify a namespace';
-  end if;
-  return new;
-end $$;
-
-create trigger guard_namespace_update before update on public.namespaces
-  for each row execute function public.guard_namespace_update();
+-- Owner of `ns` or of any namespace above it.
+create function public.is_owner(ns text, uid uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = public as $$
+  with recursive up(id, parent_id) as (
+    select id, parent_id from public.namespaces where id = ns
+    union
+    select n.id, n.parent_id from public.namespaces n join up on n.id = up.parent_id
+  )
+  select uid is not null and exists (
+    select 1 from public.namespace_people np join up on np.namespace_id = up.id
+    join public.profiles p on p.github_login = np.github_login
+    where p.id = uid and np.role = 'owner')
+$$;
 
 -- Tags and tiers -------------------------------------------------------------
 
@@ -197,8 +190,12 @@ create table public.tools (
   documentation text check (documentation ~ '^https://'),
   -- Overrides the namespace's and kind's install template.
   install text,
+  -- Where the release sync finds versions: {repository, tag, assets, manifest}.
+  releases jsonb,
   status public.tool_status not null default 'published',
   extensions jsonb not null default '{}',
+  catalog_path text,
+  indexed_at timestamptz not null default now(),
   -- Counters, kept by triggers in the community migration.
   upvotes int not null default 0,
   downvotes int not null default 0,
@@ -225,13 +222,19 @@ create index tools_name_trgm on public.tools using gin (name gin_trgm_ops);
 create table public.tool_versions (
   id uuid primary key default gen_random_uuid(),
   tool_id uuid not null references public.tools (id) on delete cascade,
-  -- Null for tools pinned by source ref alone (IntentumDiff's registry).
+  -- SemVer. Null only for legacy versions imported from a registry that had none.
   version text,
+  -- The git tag it was released as, and the commit that tag points at.
+  tag text,
+  commit_sha text check (commit_sha ~ '^[a-f0-9]{40}$'),
+  -- Imported before the hub's policies applied: installable, not vetted by the release sync.
+  legacy boolean not null default false,
+  vetted_at timestamptz,
   -- Newest first is `order by sort_key desc`.
   sort_key int not null,
   published date,
-  -- The rest of the catalog Version: source, artifacts, requires,
-  -- capabilities, permissions, extensions (lib/catalog/model.ts).
+  -- The whole lock entry: source, artifacts, requires, capabilities,
+  -- permissions, extensions (lib/catalog/model.ts).
   data jsonb not null default '{}',
   yanked boolean not null default false,
   yank_reason text,
@@ -244,14 +247,22 @@ create table public.tool_versions (
 );
 
 -- Recommendations: a namespace (an organization, usually) vouches for a tool,
--- its own or anyone's. "Recommended by Buchochelliq Labs".
+-- its own or anyone's. "Recommended by Buchochelliq Labs". From the
+-- recommending namespace's `recommends` list.
 create table public.recommendations (
   tool_id uuid not null references public.tools (id) on delete cascade,
   by_namespace_id text not null references public.namespaces (id) on delete cascade,
   note text,
   since date not null default current_date,
-  created_by uuid references public.profiles (id) on delete set null,
   primary key (tool_id, by_namespace_id)
+);
+
+-- Which catalog commit the index reflects.
+create table public.catalog_state (
+  id boolean primary key default true check (id),
+  commit_sha text not null,
+  indexed_at timestamptz not null default now(),
+  issues jsonb not null default '[]'
 );
 
 -- Row-level security ---------------------------------------------------------
@@ -259,7 +270,8 @@ create table public.recommendations (
 alter table public.profiles enable row level security;
 alter table public.namespaces enable row level security;
 alter table public.namespace_kinds enable row level security;
-alter table public.namespace_members enable row level security;
+alter table public.namespace_people enable row level security;
+alter table public.catalog_state enable row level security;
 alter table public.tags enable row level security;
 alter table public.tiers enable row level security;
 alter table public.tools enable row level security;
@@ -268,33 +280,19 @@ alter table public.recommendations enable row level security;
 
 create policy "profiles are public" on public.profiles for select using (true);
 create policy "edit own profile" on public.profiles for update using (id = auth.uid())
-  with check (id = auth.uid() and hub_role = (select hub_role from public.profiles where id = auth.uid()));
+  -- Your role and your GitHub identity are not yours to change.
+  with check (id = auth.uid()
+    and hub_role = (select hub_role from public.profiles where id = auth.uid())
+    and github_login is not distinct from (select github_login from public.profiles where id = auth.uid()));
 
+-- The index is public to read. There are no write policies: only the
+-- indexer (service role) writes it.
 create policy "namespaces are public" on public.namespaces for select using (true);
-create policy "signed-in users create namespaces" on public.namespaces for insert to authenticated
-  with check (created_by = auth.uid() and verified = false);
-create policy "maintainers edit namespaces" on public.namespaces for update
-  using (public.is_maintainer(id) or public.is_moderator());
-
 create policy "kinds are public" on public.namespace_kinds for select using (true);
-create policy "maintainers manage kinds" on public.namespace_kinds for all
-  using (public.is_maintainer(namespace_id)) with check (public.is_maintainer(namespace_id));
-
-create policy "members are public" on public.namespace_members for select using (true);
-create policy "owners manage members" on public.namespace_members for all
-  using (public.namespace_role_of(namespace_id) = 'owner' or public.is_moderator())
-  with check (public.namespace_role_of(namespace_id) = 'owner' or public.is_moderator());
-create policy "leave a namespace" on public.namespace_members for delete using (user_id = auth.uid());
-
+create policy "people are public" on public.namespace_people for select using (true);
 create policy "tags are public" on public.tags for select using (true);
-create policy "moderators curate tags" on public.tags for all using (public.is_moderator()) with check (public.is_moderator());
 create policy "tiers are public" on public.tiers for select using (true);
-
 create policy "tools are public" on public.tools for select using (status <> 'removed' or public.is_maintainer(namespace_id) or public.is_moderator());
 create policy "versions are public" on public.tool_versions for select using (true);
-
 create policy "recommendations are public" on public.recommendations for select using (true);
-create policy "maintainers recommend" on public.recommendations for insert to authenticated
-  with check (public.is_maintainer(by_namespace_id) and created_by = auth.uid());
-create policy "maintainers withdraw recommendations" on public.recommendations for delete
-  using (public.is_maintainer(by_namespace_id) or public.is_moderator());
+create policy "catalog state is public" on public.catalog_state for select using (true);
