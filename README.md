@@ -63,6 +63,7 @@ schema and roles.
 | Path | What |
 |---|---|
 | `hub.config.ts` | This deployment: name, tiers, policies, feeds |
+| `platform.config.ts` | Where it is hosted (Netlify, Vercel, Docker): see [docs/HOSTING.md](docs/HOSTING.md) |
 | `app/` | The website (Next.js app router), its server actions and route handlers |
 | `lib/db.ts`, `lib/queries.ts` | Database access as the viewer's role (so RLS applies), and the read models |
 | `lib/pulls.ts`, `lib/github-app.ts` | Catalog PRs ↔ the hub: checks, review status, merge, reindex |

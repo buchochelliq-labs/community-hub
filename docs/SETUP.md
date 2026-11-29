@@ -89,6 +89,8 @@ Contents: read.
 
 ## 4. Netlify
 
+(Or another host: [HOSTING.md](HOSTING.md) switches with one setting.)
+
 Netlify's free plan deploys Next.js from a GitHub organization's
 repositories. Vercel's free Hobby plan does not deploy organization
 repositories.
