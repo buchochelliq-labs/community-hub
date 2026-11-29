@@ -5,7 +5,7 @@ You need four things, in this order:
 1. a catalog repository on GitHub;
 2. a Supabase project;
 3. a GitHub App;
-4. a Vercel project.
+4. a Netlify site.
 
 Every value below goes into the environment, listed in `.env.example`.
 
@@ -87,19 +87,37 @@ The release sync reads tool repositories. For public ones it needs no
 access. For private tool repositories, install the App on them with
 Contents: read.
 
-## 4. Vercel
+## 4. Netlify
 
-Import this repository and set every variable in `.env.example`. Do not set
-`HUB_DEV_LOGIN` in production. Set `CRON_SECRET`, which `vercel.json`'s
-nightly reindex uses.
+Netlify's free plan deploys Next.js from a GitHub organization's
+repositories. Vercel's free Hobby plan does not deploy organization
+repositories.
 
-Deploy, then index the catalog once:
+1. In Netlify: **Add new project → Import an existing project → GitHub**.
+   Authorize Netlify for the organization that owns this repository, and pick
+   it.
+2. Set **Branch to deploy** to `main`. Netlify detects Next.js; `netlify.toml`
+   sets the build command, the publish directory and Node 22.
+3. Under **Environment variables**, add everything in `.env.example`. Leave
+   out `HUB_DEV_LOGIN` in production.
+4. Deploy, and note the site's address, e.g.
+   `https://buchochelliq-labs-hub.netlify.app`. Use that address for:
+   - `NEXT_PUBLIC_SITE_URL`;
+   - Supabase's Site URL and redirect URL (`…/auth/callback`);
+   - the GitHub App's homepage and webhook URL (`…/api/github/webhook`).
+
+**Nightly reindex.** In the catalog repository, add:
+- the Actions **variable** `HUB_URL` (the site's address);
+- the **secret** `HUB_CRON_SECRET` (the same value as the site's `CRON_SECRET`).
+
+Its `reindex` workflow then calls the hub every night. Every merge to the
+catalog already reindexes through the webhook, so this is only a safety net.
+
+**First index**, once the site is up:
 
 ```bash
 npm run catalog -- index ../hub-catalog --sha "$(git -C ../hub-catalog rev-parse HEAD)"
 ```
-
-From then on, every merge to the catalog reindexes through the webhook.
 
 ## Running it locally
 

@@ -3,7 +3,8 @@ import { api } from "@/lib/github";
 import { catalogGithub, catalogRepo } from "@/lib/github-app";
 import { indexCommit } from "@/lib/pulls";
 
-// Nightly safety net (vercel.json cron): reindex from the catalog's main branch.
+// Nightly safety net, called by the catalog repo's scheduled `reindex` workflow:
+// reindex from the catalog's main branch.
 export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
     return new NextResponse("unauthorized", { status: 401 });
