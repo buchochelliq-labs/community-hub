@@ -189,7 +189,7 @@ It also restricts community data to its owners, and keeps moderation powers
 
 ## Stack
 
-Next.js on Vercel. Supabase provides Postgres, GitHub sign-in and row-level
+Next.js, hosted on Netlify. Supabase provides Postgres, GitHub sign-in and row-level
 security. The server queries Postgres through Supabase's connection pooler.
 Each request runs in a transaction under the viewer's role and JWT claims,
 the way Supabase's own API does, so the same row-level security applies. A GitHub App holds the access the hub needs: it reads tool repos,

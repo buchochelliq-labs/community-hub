@@ -1,4 +1,5 @@
 import type { HubConfig } from "@/lib/catalog/model";
+import { siteUrl } from "@/lib/platform";
 
 /**
  * This hub's settings. Everything specific to one deployment lives here (and
@@ -17,7 +18,7 @@ export const hubConfig: HubConfig & {
   tagline: "Tools, plugins and ideas from the Buchochelliq Labs community.",
   description:
     "A community hub: a marketplace for tools and plugins across projects, with reviews, ratings and discussion.",
-  base_url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  base_url: siteUrl(),
   featuredBy: "buchochelliq-labs",
   reservedNamespaces: ["admin", "api", "hub", "official", "staff", "support", "new", "settings", "feeds"],
   // Must match public.tiers (supabase/migrations), lowest trust first.

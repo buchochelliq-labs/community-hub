@@ -7,6 +7,7 @@ import { DEV_COOKIE, devLoginEnabled, requireViewer } from "@/lib/auth";
 import { asUser, dbMessage } from "@/lib/db";
 import { authConfigured, supabaseAuth } from "@/lib/supabase/server";
 import { advanceSubmission } from "@/lib/pulls";
+import { siteUrl } from "@/lib/platform";
 
 // Every write a person makes goes through here, as that person: the
 // database's row-level security and functions decide whether it is allowed.
@@ -127,7 +128,7 @@ export async function markAllRead(): Promise<void> {
 export async function signInWithGithub(form: FormData): Promise<void> {
   const next = String(form.get("next") ?? "/");
   if (!authConfigured()) redirect(devLoginEnabled() ? `/dev/login?next=${encodeURIComponent(next)}` : "/login?error=not-configured");
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const origin = siteUrl();
   const { data, error } = await (await supabaseAuth()).auth.signInWithOAuth({
     provider: "github",
     options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`, scopes: "read:user" },

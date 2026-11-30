@@ -11,7 +11,8 @@
     "test:db": "scripts/test-db.sh",
     "typecheck": "tsc --noEmit",
     "catalog": "tsx scripts/catalog.ts",
-    "dev:seed": "tsx scripts/dev-seed.mts"
+    "dev:seed": "tsx scripts/dev-seed.mts",
+    "platform": "tsx scripts/platform.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

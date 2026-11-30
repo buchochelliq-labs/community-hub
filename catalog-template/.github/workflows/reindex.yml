@@ -1,0 +1,22 @@
+# Nightly safety net: ask the hub to rebuild its search index from main.
+# (Every merge already reindexes through the GitHub App's webhook.)
+# Needs the repository variable HUB_URL (e.g. https://buchochelliq-labs-hub.netlify.app)
+# and the secret HUB_CRON_SECRET (the hub's CRON_SECRET).
+name: reindex
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  reindex:
+    runs-on: ubuntu-latest
+    if: vars.HUB_URL != ''
+    steps:
+      - run: >
+          curl -fsS --max-time 120
+          -H "Authorization: Bearer $CRON_SECRET"
+          "$HUB_URL/api/cron/reindex"
+        env:
+          HUB_URL: ${{ vars.HUB_URL }}
+          CRON_SECRET: ${{ secrets.HUB_CRON_SECRET }}

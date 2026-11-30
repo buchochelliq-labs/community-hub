@@ -9,6 +9,7 @@ import { api, type GithubClient, openPullRequest, setReviewStatus } from "@/lib/
 import { catalogGithub, catalogRepo, githubConfigured } from "@/lib/github-app";
 import { indexCatalog } from "@/lib/indexer";
 import { syncTool } from "@/lib/release-sync";
+import { siteUrl } from "@/lib/platform";
 
 // The pipeline between catalog pull requests and the hub. Webhooks and the
 // website both come through here:
@@ -62,7 +63,6 @@ async function revetAddedVersions(gh: GithubClient, before: Content, after: Cont
   }
   return issues;
 }
-const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 /** The catalog files at a commit, read through GitHub's tree and raw endpoints. */
 export function githubSource(gh: GithubClient, owner: string, repo: string, sha: string): FileSource {

@@ -5,7 +5,7 @@ import { Header } from "./_components/header";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(hubConfig.base_url ?? "http://localhost:3000"),
+  metadataBase: new URL(hubConfig.base_url!),
   title: { default: hubConfig.name, template: `%s · ${hubConfig.name}` },
   description: hubConfig.description,
   openGraph: { siteName: hubConfig.name, type: "website" },

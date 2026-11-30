@@ -21,7 +21,7 @@ while their clients keep fetching exactly what they fetch today.
 - Format adapters write each ecosystem's own registry files from the
   catalog, byte for byte.
 
-Stack: Next.js (Vercel) and Supabase (Postgres, GitHub sign-in, row-level
+Stack: Next.js (on Netlify) and Supabase (Postgres, GitHub sign-in, row-level
 security).
 
 ## Status
@@ -37,7 +37,7 @@ security).
 | Website: home, browse and search with facets, tool pages (install, download, versions, votes, stars, watch, share, badge, reviews with replies), publishers, recommended, submit, review queue, notifications, profiles | done; tested in a browser — `app/` |
 | GitHub App: webhooks → submissions, `hub/review` status, merge, reindex; GitHub reviews count as hub reviews | done; not yet run against GitHub |
 | JSON API (`/api/v1/tools`), ecosystem feeds (`/feeds/<id>/…`), README badges (`/badge/<ns>/<id>`) | done |
-| Deployment: catalog repo, Supabase, GitHub App, Vercel | waiting on you — [docs/SETUP.md](docs/SETUP.md) |
+| Deployment: catalog repo, Supabase, GitHub App, Netlify | waiting on you — [docs/SETUP.md](docs/SETUP.md) |
 | Pages, developer diaries, discussions | later, on the same catalog/index split |
 
 ## Development
@@ -63,6 +63,7 @@ schema and roles.
 | Path | What |
 |---|---|
 | `hub.config.ts` | This deployment: name, tiers, policies, feeds |
+| `platform.config.ts` | Where it is hosted (Netlify, Vercel, Docker): see [docs/HOSTING.md](docs/HOSTING.md) |
 | `app/` | The website (Next.js app router), its server actions and route handlers |
 | `lib/db.ts`, `lib/queries.ts` | Database access as the viewer's role (so RLS applies), and the read models |
 | `lib/pulls.ts`, `lib/github-app.ts` | Catalog PRs ↔ the hub: checks, review status, merge, reindex |
