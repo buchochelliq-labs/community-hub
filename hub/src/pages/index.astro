@@ -1,0 +1,51 @@
+---
+import Base from "../layouts/Base.astro";
+import PostList from "../components/PostList.astro";
+import { site, sections, sectionKeys } from "../site.config";
+import { allPosts, formatDate, postUrl } from "../lib/posts";
+
+const posts = await allPosts();
+const pinned = posts.filter((p) => p.data.pinned);
+const latest = posts.filter((p) => !p.data.pinned).slice(0, 8);
+const counts = Object.fromEntries(sectionKeys.map((k) => [k, posts.filter((p) => p.section === k).length]));
+---
+<Base>
+  <section class="hero">
+    <h1>{site.name}</h1>
+    <p class="lede">{site.tagline}</p>
+  </section>
+
+  {pinned.map((p) => (
+    <a class="pinned" href={postUrl(p)}>
+      <span class="pinned-label">📌 {sections[p.section].singular} · {formatDate(p.data.date)}</span>
+      <strong>{p.data.title}</strong>
+      <span>{p.data.description}</span>
+    </a>
+  ))}
+
+  <div class="home-grid">
+    <section>
+      <h2>Latest</h2>
+      <PostList posts={latest} showSection empty="No posts yet." />
+      <p><a href="/rss.xml">Follow everything by RSS</a></p>
+    </section>
+    <aside>
+      <h2>Sections</h2>
+      <ul class="section-list">
+        {sectionKeys.map((k) => (
+          <li>
+            <a href={`/${k}/`}>{sections[k].title}</a> <span class="count">{counts[k]}</span>
+            <p>{sections[k].description}</p>
+          </li>
+        ))}
+      </ul>
+      {site.marketplaceUrl && (
+        <div class="marketplace-card">
+          <h2>Marketplace</h2>
+          <p>Tools and plugins from the community live in the marketplace.</p>
+          <a href={site.marketplaceUrl}>Browse the marketplace ↗</a>
+        </div>
+      )}
+    </aside>
+  </div>
+</Base>

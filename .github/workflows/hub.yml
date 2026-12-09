@@ -1,0 +1,26 @@
+# The content site: type-check, validate every post's front matter, and build.
+name: hub
+on:
+  pull_request:
+    paths: ["hub/**", ".github/workflows/hub.yml"]
+  push:
+    branches: [main]
+    paths: ["hub/**", ".github/workflows/hub.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: hub/.node-version
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build

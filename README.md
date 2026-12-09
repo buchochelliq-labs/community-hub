@@ -1,5 +1,10 @@
 # Community Hub
 
+> **Being split.** The community hub (announcements, articles, blogs,
+> developer diaries) is the new static site in [`hub/`](hub/), deployed to
+> Cloudflare. The marketplace code below is moving to its own repository: see
+> [docs/SPLIT-PLAN.md](docs/SPLIT-PLAN.md).
+
 A community hub for tools and ideas: a marketplace first, with pages,
 developer diaries and discussion to follow. It is built to be generic: fork
 it, change `hub.config.ts`, and point it at your own catalog. It replaces the

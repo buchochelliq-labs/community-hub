@@ -1,0 +1,53 @@
+---
+import { getEntries, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { sections, type SectionKey } from "../../site.config";
+import { allPosts, formatDate, readingMinutes, tagUrl, postUrl, type Post } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const posts = await allPosts();
+  return posts.map((post) => ({ params: { section: post.section, id: post.id }, props: { post } }));
+}
+const { post } = Astro.props as { post: Post };
+const section = post.section as SectionKey;
+const { Content } = await render(post);
+const authors = await getEntries(post.data.authors);
+// Previous and next in the same section (and, for diaries, the same project).
+const siblings = (await allPosts()).filter(
+  (p) => p.section === section && (section !== "diaries" || p.data.project === post.data.project),
+);
+const i = siblings.findIndex((p) => p.id === post.id);
+const newer = siblings[i - 1];
+const older = siblings[i + 1];
+---
+<Base title={post.data.title} description={post.data.description} current={section} type="article">
+  <article class="post">
+    <header>
+      <p class="meta">
+        <a class="kind" href={`/${section}/`}>{sections[section].singular}</a>
+        {post.data.project && <span class="project">{post.data.project}</span>}
+        {post.data.draft && <span class="draft">Draft</span>}
+      </p>
+      <h1>{post.data.title}</h1>
+      <p class="lede">{post.data.description}</p>
+      <p class="meta">
+        <span>{authors.map((a, n) => (
+          <>{n > 0 && ", "}{a.data.github ? <a href={`https://github.com/${a.data.github}`}>{a.data.name}</a> : a.data.name}</>
+        ))}</span>
+        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+        {post.data.updated && <span>Updated {formatDate(post.data.updated)}</span>}
+        <span>{readingMinutes(post)} min read</span>
+      </p>
+    </header>
+    <div class="prose">
+      <Content />
+    </div>
+    {post.data.tags.length > 0 && (
+      <p class="tags">{post.data.tags.map((t) => <a href={tagUrl(t)}>#{t}</a>)}</p>
+    )}
+    {(newer || older) && <nav class="pager" aria-label="More posts">
+      {newer ? <a href={postUrl(newer)}>← {newer.data.title}</a> : <span />}
+      {older ? <a href={postUrl(older)}>{older.data.title} →</a> : <span />}
+    </nav>}
+  </article>
+</Base>
