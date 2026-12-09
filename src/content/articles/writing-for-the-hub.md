@@ -54,7 +54,6 @@ Then list `your-id` in a post's `authors`.
 ## Previewing
 
 ```bash
-cd hub
 npm install
 npm run dev
 ```
