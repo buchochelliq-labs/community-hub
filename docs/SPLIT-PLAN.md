@@ -20,7 +20,7 @@ downloads) is a separate product, and the two want different hosting:
 | Repo | Holds |
 |---|---|
 | `community-hub` (this repo) | The content site: Astro, Markdown, deployed to Cloudflare |
-| `marketplace` (private) | The Next.js + Supabase marketplace, moved here with its full git history |
+| `marketplace` (public) | The Next.js + Supabase marketplace, moved here with its full git history |
 | `hub-catalog` (private) | The marketplace's listings (YAML); its CI runs the marketplace's validator |
 
 ## Merge order
@@ -28,10 +28,9 @@ downloads) is a separate product, and the two want different hosting:
 1. **marketplace:** merge `claude/import-from-community-hub` into `main`.
    It brings the code with its history, plus two fixes from community-hub
    PR #1 (the `legacy-import` flag and the catalog workflow fix).
-2. **hub-catalog:** add the secret `HUB_REPO_TOKEN`, a fine-grained token with
-   read access to `buchochelliq-labs/marketplace` only (the marketplace repo
-   is private). Then merge `claude/use-marketplace-repo`, which points the
-   catalog's workflows at the marketplace repo.
+2. **hub-catalog:** once the marketplace repo is public, merge
+   `claude/use-marketplace-repo`, which points the catalog's workflows at it.
+   They read it without a token, so it must be public first.
 3. **community-hub:** merge `claude/zen-goodall-300dmk`, which removes the
    marketplace code and leaves only the content site.
 4. **community-hub PR #1:** close it. Its useful parts are in the marketplace
