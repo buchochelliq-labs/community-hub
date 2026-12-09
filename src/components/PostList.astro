@@ -1,0 +1,33 @@
+---
+import { sections } from "../site.config";
+import { formatDate, postUrl, readingMinutes, type Post } from "../lib/posts";
+
+interface Props {
+  posts: Post[];
+  /** Show which section each post is from (on mixed lists). */
+  showSection?: boolean;
+  empty?: string;
+}
+const { posts, showSection = false, empty = "Nothing here yet." } = Astro.props;
+---
+{posts.length === 0 ? (
+  <p class="empty">{empty}</p>
+) : (
+  <ul class="post-list">
+    {posts.map((p) => (
+      <li>
+        <article>
+          <p class="meta">
+            {showSection && <a class="kind" href={`/${p.section}/`}>{sections[p.section].singular}</a>}
+            {p.data.project && <span class="project">{p.data.project}</span>}
+            <time datetime={p.data.date.toISOString()}>{formatDate(p.data.date)}</time>
+            <span>{readingMinutes(p)} min read</span>
+            {p.data.draft && <span class="draft">Draft</span>}
+          </p>
+          <h3><a href={postUrl(p)}>{p.data.title}</a></h3>
+          <p class="summary">{p.data.description}</p>
+        </article>
+      </li>
+    ))}
+  </ul>
+)}

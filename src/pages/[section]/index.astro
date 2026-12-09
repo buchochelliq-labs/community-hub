@@ -1,0 +1,21 @@
+---
+import Base from "../../layouts/Base.astro";
+import PostList from "../../components/PostList.astro";
+import { sections, sectionKeys, type SectionKey } from "../../site.config";
+import { postsIn } from "../../lib/posts";
+
+export function getStaticPaths() {
+  return sectionKeys.map((section) => ({ params: { section } }));
+}
+const section = Astro.params.section as SectionKey;
+const { title, description } = sections[section];
+const posts = await postsIn(section);
+---
+<Base title={title} description={description} current={section}>
+  <header class="page-head">
+    <h1>{title}</h1>
+    <p class="lede">{description}</p>
+    <p class="meta"><a href={`/${section}/rss.xml`}>RSS for {title.toLowerCase()}</a></p>
+  </header>
+  <PostList posts={posts} empty={`No ${title.toLowerCase()} yet.`} />
+</Base>

@@ -1,0 +1,61 @@
+---
+import "../styles/global.css";
+import { site, sections, sectionKeys } from "../site.config";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Section key, to highlight it in the navigation. */
+  current?: string;
+  type?: "website" | "article";
+}
+const { title, description = site.tagline, current, type = "website" } = Astro.props;
+const fullTitle = title ? `${title} · ${site.shortName}` : site.name;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="brand" href="/">{site.shortName}</a>
+        <nav aria-label="Sections">
+          {sectionKeys.map((k) => (
+            <a href={`/${k}/`} aria-current={current === k ? "page" : undefined}>{sections[k].title}</a>
+          ))}
+          {site.marketplaceUrl && <a class="external" href={site.marketplaceUrl}>Marketplace ↗</a>}
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <span>© {new Date().getFullYear()} Buchochelliq Labs</span>
+        <span class="footer-links">
+          <a href="/tags/">Tags</a>
+          <a href="/rss.xml">RSS</a>
+          <a href={site.github}>GitHub</a>
+          {site.marketplaceUrl && <a href={site.marketplaceUrl}>Marketplace</a>}
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
