@@ -63,5 +63,5 @@ preview.
   Cloudflare D1 with a small Worker.
 - **A "latest tools" panel:** from the marketplace's `/api/v1/tools`, fetched
   at build time.
-- **Search:** Pagefind, which indexes the static build and runs in the
-  browser.
+- ~~**Search:**~~ done: Pagefind indexes the build, and `/search/` runs it in
+  the browser.

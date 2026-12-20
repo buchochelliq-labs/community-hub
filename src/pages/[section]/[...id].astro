@@ -21,16 +21,18 @@ const newer = siblings[i - 1];
 const older = siblings[i + 1];
 ---
 <Base title={post.data.title} description={post.data.description} current={section} type="article">
-  <article class="post">
+  <article class="post" data-pagefind-body>
+    <span hidden data-pagefind-filter="section">{sections[section].title}</span>
+    <span hidden data-pagefind-sort="date">{post.data.date.toISOString()}</span>
     <header>
-      <p class="meta">
+      <p class="meta" data-pagefind-ignore>
         <a class="kind" href={`/${section}/`}>{sections[section].singular}</a>
         {post.data.project && <span class="project">{post.data.project}</span>}
         {post.data.draft && <span class="draft">Draft</span>}
       </p>
       <h1>{post.data.title}</h1>
       <p class="lede">{post.data.description}</p>
-      <p class="meta">
+      <p class="meta" data-pagefind-ignore>
         <span>{authors.map((a, n) => (
           <>{n > 0 && ", "}{a.data.github ? <a href={`https://github.com/${a.data.github}`}>{a.data.name}</a> : a.data.name}</>
         ))}</span>
@@ -45,7 +47,7 @@ const older = siblings[i + 1];
     {post.data.tags.length > 0 && (
       <p class="tags">{post.data.tags.map((t) => <a href={tagUrl(t)}>#{t}</a>)}</p>
     )}
-    {(newer || older) && <nav class="pager" aria-label="More posts">
+    {(newer || older) && <nav class="pager" aria-label="More posts" data-pagefind-ignore>
       {newer ? <a href={postUrl(newer)}>← {newer.data.title}</a> : <span />}
       {older ? <a href={postUrl(older)}>{older.data.title} →</a> : <span />}
     </nav>}

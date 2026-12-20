@@ -21,8 +21,13 @@ which is also published on the site.
 npm install
 npm run dev      # http://localhost:4321, drafts included
 npm run check    # types and front matter
-npm run build    # static site in dist/
+npm run build    # static site in dist/, then the search index in dist/pagefind/
+npm run preview  # serve dist/, with search
 ```
+
+Search is [Pagefind](https://pagefind.app): it indexes the built posts (the
+`<article data-pagefind-body>` on each post page), so `/search/` works after a
+build but not in `npm run dev`. `/search/?q=word` opens with results.
 
 ## Settings
 

@@ -39,6 +39,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
           {sectionKeys.map((k) => (
             <a href={`/${k}/`} aria-current={current === k ? "page" : undefined}>{sections[k].title}</a>
           ))}
+          <a href="/search/" aria-current={current === "search" ? "page" : undefined}>Search</a>
           {site.marketplaceUrl && <a class="external" href={site.marketplaceUrl}>Marketplace ↗</a>}
         </nav>
       </div>

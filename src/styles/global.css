@@ -100,3 +100,15 @@ nav a.external { color: var(--accent); }
 .tags a { text-decoration: none; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--accent-soft); font-size: 0.9rem; }
 .tags.big a { font-size: 1rem; }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
+
+.search {
+  --pagefind-ui-scale: 0.9;
+  --pagefind-ui-primary: var(--accent);
+  --pagefind-ui-text: var(--fg);
+  --pagefind-ui-background: var(--bg);
+  --pagefind-ui-border: var(--line);
+  --pagefind-ui-tag: var(--accent-soft);
+  --pagefind-ui-border-radius: var(--radius);
+  --pagefind-ui-font: var(--font);
+  max-width: 56rem;
+}
