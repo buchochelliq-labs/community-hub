@@ -373,6 +373,17 @@ for (const card of communityCards) {
   card.addEventListener("focusout", (e) => {
     if (!card.contains(e.relatedTarget as Node)) previewTheme(null);
   });
+  // Remix: a copy in the studio, crediting the original.
+  $("[data-remix]", card).addEventListener("click", () => {
+    previewTheme(null);
+    load(t, null);
+    field("name").value = `${t.name} remix`.slice(0, 40);
+    field("description").value = `Remix of ${t.name}${t.author ? " by " + t.author : ""}.`.slice(0, 200);
+    render();
+    setStatus(status, `Remixing “${t.name}”. Change anything, then save it as your own.`);
+    $("#make").scrollIntoView({ behavior: "smooth" });
+    field("name").focus({ preventScroll: true });
+  });
   $("[data-install]", card).addEventListener("click", () => {
     if (!findCustom(CUSTOM + t.id)) installTheme(t);
     useTheme(CUSTOM + t.id);

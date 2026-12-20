@@ -50,11 +50,12 @@ kbd { font-family: var(--mono); font-size: 0.85em; padding: 0.05em 0.4em; border
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .wrap-row { flex-wrap: wrap; align-items: flex-end; }
 .grow { flex: 1; }
-.grid-1, .grid-2, .grid-3, .grid-4 { display: grid; gap: 1.25rem; }
+.grid-1, .grid-2, .grid-3, .grid-4, .grid-5 { display: grid; gap: 1.25rem; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.5rem; }
 .grid-1 { grid-template-columns: 1fr; }
 .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.grid-5 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); }
 .plain { list-style: none; margin: 0; padding: 0; }
 .centered { justify-content: center; }
 

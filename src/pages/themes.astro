@@ -158,7 +158,7 @@ const editable = tokenKeys.filter((k) => k !== "scrim");
       <div class="row-between wrap-row">
         <div>
           <h2 class="h-xl" id="community-title">Community themes</h2>
-          <p class="muted">Made by people in the community and published on the marketplace. Hover to preview, install with one click.</p>
+          <p class="muted">Made by people in the community and published on the marketplace. Hover to preview, install with one click, or remix one into your own.</p>
         </div>
         {market && <a class="btn btn-quiet" href={`${market}/tools?ns=community-hub&kind=hub-theme`}>All themes on the marketplace ↗</a>}
       </div>
@@ -180,6 +180,7 @@ const editable = tokenKeys.filter((k) => k !== "scrim");
               </div>
               <div class="row">
                 <button type="button" class="btn btn-accent btn-sm" data-install>Install</button>
+                <button type="button" class="btn btn-quiet btn-sm" data-remix>Remix</button>
                 <a class="btn btn-quiet btn-sm" href={c.url}>Details ↗</a>
               </div>
             </li>
