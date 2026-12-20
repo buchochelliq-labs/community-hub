@@ -65,8 +65,9 @@ theme after the `#`, so no server sees it. The file format is
 `src/lib/theme-format.ts`, and `public/theme.schema.json` publishes it.
 
 To share a theme with everyone, publish the file on the marketplace: attach
-it to a GitHub release and list it as kind `theme`. When the site is built
-with `MARKETPLACE_URL` set, `/themes/` fetches every `theme` listing
+it to a GitHub release and list it in the `community-hub` namespace as
+kind `hub-theme`. When the site is built
+with `MARKETPLACE_URL` set, `/themes/` fetches every `hub-theme` listing
 (`src/lib/marketplace-themes.ts`). For each listing it takes the newest
 version that hasn't been yanked and downloads its `.json` file. It checks
 the file against the SHA-256 the marketplace recorded, then validates it. A
@@ -75,9 +76,9 @@ Themes with low-contrast text are still shown, with a flag. Rebuild the
 site, for example on a schedule, to pick up new themes. Themes only set
 colour variables, so a theme can't run code or load anything.
 
-For the marketplace to accept these listings, a catalog namespace must
-declare the kind: `kinds: [{id: theme, label: Theme}]` in its
-`namespace.yaml`.
+The `community-hub` namespace in the catalog (`hub-catalog`) declares the
+`hub-theme` kind. It's a separate kind from rs-rich's `theme` (terminal
+themes), so the two never mix.
 
 ### Turning on comments
 

@@ -160,7 +160,7 @@ const editable = tokenKeys.filter((k) => k !== "scrim");
           <h2 class="h-xl" id="community-title">Community themes</h2>
           <p class="muted">Made by people in the community and published on the marketplace. Hover to preview, install with one click.</p>
         </div>
-        {market && <a class="btn btn-quiet" href={`${market}/tools?kind=theme`}>All themes on the marketplace ↗</a>}
+        {market && <a class="btn btn-quiet" href={`${market}/tools?ns=community-hub&kind=hub-theme`}>All themes on the marketplace ↗</a>}
       </div>
       {community.length > 0 ? (
         <ul class="theme-cards">
@@ -203,7 +203,7 @@ const editable = tokenKeys.filter((k) => k !== "scrim");
         <ol class="share-steps">
           <li><strong>Download your theme file</strong><span class="muted">Use <em>Download file</em> in the studio. It's a small <code>.hub-theme.json</code>.</span></li>
           <li><strong>Publish it on GitHub</strong><span class="muted">Put the file in a repository, push a tag such as <code>v1.0.0</code>, and attach the file to that tag's release.</span></li>
-          <li><strong>List it on the marketplace</strong><span class="muted">Submit a listing of kind <em>Theme</em>, with release files <code>*.hub-theme.json</code>. A maintainer has a look.</span></li>
+          <li><strong>List it on the marketplace</strong><span class="muted">Submit a listing in the <em>Community Hub</em> namespace, of kind <em>Hub theme</em>, with release files <code>*.hub-theme.json</code>. A maintainer has a look.</span></li>
           <li><strong>It appears here</strong><span class="muted">Once listed, it's on this page from the next update of the hub. New versions follow your releases.</span></li>
         </ol>
         <div class="row">

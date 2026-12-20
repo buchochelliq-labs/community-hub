@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "/theme.schema.json",
   "title": "Buchochelliq Labs Community Hub theme",
-  "description": "A colour theme for the Community Hub. Make one in the Theme studio (/themes/), publish it as a GitHub release asset named *.hub-theme.json, and list it on the marketplace as kind \"theme\". The hub also checks that text colours meet WCAG AA contrast (4.5:1) and flags themes that do not.",
+  "description": "A colour theme for the Community Hub. Make one in the Theme studio (/themes/), publish it as a GitHub release asset named *.hub-theme.json, and list it on the marketplace in the community-hub namespace as kind \"hub-theme\". The hub also checks that text colours meet WCAG AA contrast (4.5:1) and flags themes that do not.",
   "type": "object",
   "required": [
     "format",

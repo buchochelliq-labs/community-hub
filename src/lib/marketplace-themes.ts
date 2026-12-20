@@ -1,7 +1,8 @@
 /**
  * Community themes from the marketplace, fetched when the site is built.
  *
- * A theme is a marketplace listing of kind "theme" whose release carries a
+ * A theme is a marketplace listing of kind "hub-theme" in the "community-hub"
+ * namespace whose release carries a
  * theme file (*.json, see theme-format.ts). For each listing we take the
  * newest version that isn't yanked, download its .json file, check it against
  * the SHA-256 the marketplace recorded, and check it is a valid theme. Any
@@ -36,7 +37,7 @@ export async function loadCommunityThemes(base: string | undefined): Promise<Com
   const root = base.replace(/\/$/, "");
   let list: { tools: { ref: string }[] };
   try {
-    list = await (await get(`${root}/api/v1/tools?kind=theme&per_page=100`)).json();
+    list = await (await get(`${root}/api/v1/tools?kind=hub-theme&ns=community-hub&per_page=100`)).json();
   } catch (e) {
     console.warn(`[themes] Couldn't reach the marketplace, so no community themes this build: ${(e as Error).message}`);
     return [];
