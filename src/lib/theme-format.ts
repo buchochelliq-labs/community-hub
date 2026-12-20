@@ -168,12 +168,14 @@ export function tokenToFix(check: { fg: TokenKey; bg: TokenKey }): { change: Tok
 export function nearestReadable(colour: string, other: string, min: number): string | undefined {
   const [h, s, l] = toHsl(colour);
   const target = min + 0.05; // a little headroom, so rounding never drops it below
+  // Whole-percent steps (no floating-point drift), ending exactly at black
+  // or white, so the endpoint is always tried.
   const tryDir = (dir: 1 | -1) => {
-    for (let step = 0.01; step <= 1; step += 0.01) {
-      const nl = l + dir * step;
-      if (nl < 0 || nl > 1) return undefined;
+    for (let i = 1; i <= 100; i++) {
+      const nl = Math.min(1, Math.max(0, l + (dir * i) / 100));
       const c = fromHsl(h, s, nl);
-      if (contrast(c, other) >= target) return { c, step };
+      if (contrast(c, other) >= target) return { c, step: Math.abs(nl - l) };
+      if (nl === 0 || nl === 1) return undefined;
     }
     return undefined;
   };
