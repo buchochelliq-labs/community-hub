@@ -81,6 +81,15 @@ window.addEventListener("storage", (e) => {
   if (e.key === "hub:customThemes") document.dispatchEvent(new CustomEvent("hub:themes-changed"));
 });
 
+// One-click theme buttons elsewhere on the page (the home page's "Make it yours").
+const applyButtons = $$<HTMLButtonElement>("[data-apply-theme]");
+const markApplyButtons = () => {
+  for (const b of applyButtons) b.setAttribute("aria-pressed", String(b.dataset.applyTheme === appliedTheme));
+};
+for (const b of applyButtons) b.addEventListener("click", () => applyTheme(b.dataset.applyTheme!));
+document.addEventListener("hub:theme-applied", markApplyButtons);
+markApplyButtons();
+
 const normalise = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const dialog = document.querySelector<HTMLDialogElement>("#theme-dialog");

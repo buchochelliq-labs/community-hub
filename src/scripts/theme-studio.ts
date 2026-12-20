@@ -3,7 +3,7 @@
  * installing from a file or a share link, and the community shelf.
  */
 import {
-  checkTheme, contrastReport, hex6, slugify, THEME_FORMAT, tokenKeys,
+  checkTheme, contrastReport, hex6, nearestReadable, slugify, tokenInfo, tokenToFix, THEME_FORMAT, tokenKeys,
   type ThemeFile, type TokenKey, type Tokens,
 } from "../lib/theme-format";
 import {
@@ -90,6 +90,26 @@ function render() {
       ratio.className = "small muted";
       ratio.textContent = `${r.ratio.toFixed(1)}:1${r.ok ? "" : ` · needs ${r.min}:1`}`;
       li.append(mark, label, ratio);
+      if (!r.ok) {
+        // One click to the nearest readable colour, same hue.
+        const { change, against } = tokenToFix(r);
+        const fixed = nearestReadable(tokens[change], tokens[against], r.min);
+        if (fixed) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn btn-quiet btn-sm check-fix";
+          b.textContent = "Fix";
+          b.title = `Change ${tokenInfo[change].label.toLowerCase()} to ${fixed}`;
+          b.setAttribute("aria-label", `Fix ${r.label.toLowerCase()}: change ${tokenInfo[change].label.toLowerCase()} to ${fixed}`);
+          b.addEventListener("click", () => {
+            tokens[change] = fixed;
+            render();
+            setStatus(status, `${tokenInfo[change].label} is now ${fixed}.`, "ok");
+            ($('[data-checks] .check-fix') ?? $('[data-check-summary]'))?.focus?.();
+          });
+          li.append(b);
+        }
+      }
       return li;
     }),
   );
