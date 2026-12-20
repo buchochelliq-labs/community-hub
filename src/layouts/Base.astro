@@ -4,6 +4,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "../styles/global.css";
 import { site, sections, sectionKeys, extraNav } from "../site.config";
 import { themes, themeCss, defaultThemes } from "../lib/themes";
+import { tokenKeys } from "../lib/theme-format";
 import ElephantMark from "../components/ElephantMark.astro";
 
 interface Props {
@@ -20,7 +21,7 @@ const nav = [
   ...sectionKeys.map((k) => ({ href: `/${k}/`, label: k === "diaries" ? "Diaries" : sections[k].title, key: k as string })),
   ...extraNav,
 ];
-const themeIds = themes.map((t) => t.id);
+const themeKinds = Object.fromEntries(themes.map((t) => [t.id, t.kind]));
 const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
 ---
 <!doctype html>
@@ -40,14 +41,29 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
     <meta property="og:type" content={type} />
     <meta property="og:url" content={canonical} />
     <style is:inline set:html={themeCss()}></style>
-    <!-- Before first paint: the visitor's theme and text size, so nothing flashes. -->
-    <script is:inline define:vars={{ themeIds, defaultThemes, giscusThemes }}>
+    <!-- Before first paint: the visitor's theme and text size, so nothing flashes.
+         A theme of their own ("user:<id>") is painted as variables on <html>. -->
+    <script is:inline define:vars={{ themeKinds, defaultThemes, giscusThemes, tokenKeys }}>
       (function () {
-        var d = document.documentElement, t, z;
-        try { t = localStorage.getItem("hub:theme"); z = localStorage.getItem("hub:textSize"); } catch (e) {}
-        if (!t || themeIds.indexOf(t) < 0)
+        var d = document.documentElement, t, z, list, own, i, v;
+        try {
+          t = localStorage.getItem("hub:theme");
+          z = localStorage.getItem("hub:textSize");
+          if (t && t.indexOf("user:") === 0) list = JSON.parse(localStorage.getItem("hub:customThemes") || "[]");
+        } catch (e) {}
+        for (i = 0; list && i < list.length; i++) if (list[i] && "user:" + list[i].id === t) own = list[i];
+        if (!own && !themeKinds[t])
           t = matchMedia("(prefers-color-scheme: dark)").matches ? defaultThemes.dark : defaultThemes.light;
         d.dataset.theme = t;
+        d.dataset.themeKind = own ? (own.kind === "dark" ? "dark" : "light") : themeKinds[t];
+        if (own) {
+          for (i = 0; i < tokenKeys.length; i++) {
+            v = own.tokens && own.tokens[tokenKeys[i]];
+            if (typeof v === "string" && /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s]+\))$/i.test(v))
+              d.style.setProperty("--" + tokenKeys[i].replace(/[A-Z]|\d+/g, function (c) { return "-" + c.toLowerCase(); }), v);
+          }
+          d.style.colorScheme = d.dataset.themeKind;
+        }
         if (z) d.dataset.textSize = z;
         window.__hubGiscusThemes = giscusThemes;
       })();
@@ -87,6 +103,7 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
         <span class="footer-brand"><ElephantMark size={22} /> © {new Date().getFullYear()} Buchochelliq Labs · Made in the open, together</span>
         <span class="footer-links">
           <a href="/community/">Community</a>
+          <a href="/themes/">Themes</a>
           <a href="/tags/">Tags</a>
           <a href="/rss.xml">RSS</a>
           <a href={site.github}>GitHub</a>
@@ -102,9 +119,11 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
           <input id="theme-filter" type="text" placeholder="Type to filter themes" autocomplete="off" spellcheck="false" />
         </div>
         <ul class="theme-list">
+          <li class="theme-group" data-own-heading hidden>Your themes</li>
+          <li class="theme-group" data-own-end hidden>Built in</li>
           {themes.map((t) => (
             <li>
-              <button type="button" class="theme-option" data-theme-id={t.id} data-search={`${t.name} ${t.label}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} aria-pressed="false">
+              <button type="button" class="theme-option" data-theme-id={t.id} data-theme-kind={t.kind} data-search={`${t.name} ${t.label}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} aria-pressed="false">
                 <span class="swatches" aria-hidden="true">
                   {[t.tokens.bg, t.tokens.surface, t.tokens.accent, t.tokens.accent2, t.tokens.fg].map((c) => <span style={`background:${c}`} />)}
                 </span>
@@ -117,7 +136,7 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
         </ul>
         <p class="theme-empty" hidden>No theme matches.</p>
         <div class="theme-foot">
-          <span>Hover or use the arrow keys to preview. Click or Enter to apply.</span>
+          <span>Hover or use the arrow keys to preview. Click or Enter to apply. <a href="/themes/">Make your own or find more</a></span>
           <button type="button" class="btn btn-quiet btn-sm" data-theme-close>Close</button>
         </div>
       </div>

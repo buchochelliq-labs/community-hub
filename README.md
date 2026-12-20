@@ -54,6 +54,31 @@ page's Following filter), saved posts, where they stopped reading
 ("Continue reading"), the posts that are new since their last visit, and the
 Community page's first-week checklist. The code is `src/scripts/hub.ts`.
 
+### Community themes
+
+Anyone can make a theme in the Theme studio (`/themes/`): start from any
+theme, change the colours, watch the preview, and see whether text stays
+readable (WCAG AA, 4.5:1). Saved themes appear in the picker under "Your
+themes". They can be downloaded as a `.hub-theme.json` file, installed from a
+file, or shared as a link (`/themes/#share=…`). The link carries the whole
+theme after the `#`, so no server sees it. The file format is
+`src/lib/theme-format.ts`, and `public/theme.schema.json` publishes it.
+
+To share a theme with everyone, publish the file on the marketplace: attach
+it to a GitHub release and list it as kind `theme`. When the site is built
+with `MARKETPLACE_URL` set, `/themes/` fetches every `theme` listing
+(`src/lib/marketplace-themes.ts`). For each listing it takes the newest
+version that hasn't been yanked and downloads its `.json` file. It checks
+the file against the SHA-256 the marketplace recorded, then validates it. A
+listing that fails a check is left out, with a warning in the build log.
+Themes with low-contrast text are still shown, with a flag. Rebuild the
+site, for example on a schedule, to pick up new themes. Themes only set
+colour variables, so a theme can't run code or load anything.
+
+For the marketplace to accept these listings, a catalog namespace must
+declare the kind: `kinds: [{id: theme, label: Theme}]` in its
+`namespace.yaml`.
+
 ### Turning on comments
 
 1. In the repository's settings, turn on **Discussions** and add a category

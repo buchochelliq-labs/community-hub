@@ -4,6 +4,8 @@
  * Text colours (fg, muted, accent on bg and surface; accentFg on accent)
  * keep WCAG AA contrast.
  */
+import { cssVar } from "./theme-format";
+
 export interface Theme {
   id: string;
   name: string;
@@ -57,10 +59,9 @@ export const themes: Theme[] = [
 /** Used before a visitor picks one, by their system's light or dark setting. */
 export const defaultThemes = { light: "daylight", dark: "midnight" } as const;
 
-const kebab = (s: string) => s.replace(/[A-Z]|\d+/g, (c) => "-" + c.toLowerCase());
 
 const vars = (t: Theme) =>
-  Object.entries(t.tokens).map(([k, v]) => `--${kebab(k)}:${v}`).join(";") + `;color-scheme:${t.kind}`;
+  Object.entries(t.tokens).map(([k, v]) => `${cssVar(k)}:${v}`).join(";") + `;color-scheme:${t.kind}`;
 const byId = (id: string) => themes.find((t) => t.id === id)!;
 
 /**
@@ -72,10 +73,8 @@ export function themeCss(): string {
     `:root{${vars(byId(defaultThemes.light))}}`,
     `@media (prefers-color-scheme: dark){:root:not([data-theme]){${vars(byId(defaultThemes.dark))}}}`,
     ...themes.map((t) => `[data-theme="${t.id}"]{${vars(t)}}`),
-    // Code blocks: Shiki renders both palettes; dark themes take its dark one.
-    themes
-      .filter((t) => t.kind === "dark")
-      .map((t) => `[data-theme="${t.id}"] .astro-code,[data-theme="${t.id}"] .astro-code span`)
-      .join(",") + "{color:var(--shiki-dark)!important;background-color:var(--shiki-dark-bg)!important}",
+    // Code blocks: Shiki renders both palettes; dark themes (built-in or a
+    // visitor's own, marked by the head script) take its dark one.
+    `[data-theme-kind="dark"] .astro-code,[data-theme-kind="dark"] .astro-code span{color:var(--shiki-dark)!important;background-color:var(--shiki-dark-bg)!important}`,
   ].join("\n");
 }

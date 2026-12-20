@@ -5,6 +5,8 @@
  * (localStorage, keys starting "hub:"); nothing is sent anywhere.
  */
 
+import { CUSTOM, findCustom, loadCustomThemes, paintTokens } from "./theme-store";
+
 // ---------- storage ----------
 function load<T>(key: string, fallback: T): T {
   try {
@@ -28,43 +30,101 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 
 // ---------- theme ----------
 // The inline script in Base.astro already applied the saved theme. It stores
-// the plain id (not JSON) so that script can read it without parsing.
+// the plain id (not JSON) so that script can read it without parsing. Themes
+// the visitor made or installed have ids "user:<id>" (see theme-store.ts).
 const giscusThemes: Record<string, string> = (window as any).__hubGiscusThemes ?? {};
-const themeNames = Object.fromEntries(
-  $$<HTMLButtonElement>(".theme-option").map((b) => [b.dataset.themeId!, b.querySelector(".theme-option-name")!.textContent!]),
-);
+const builtInOptions = $$<HTMLButtonElement>(".theme-option");
+const builtInNames = Object.fromEntries(builtInOptions.map((b) => [b.dataset.themeId!, b.querySelector(".theme-option-name")!.textContent!]));
+const builtInKinds = Object.fromEntries(builtInOptions.map((b) => [b.dataset.themeId!, b.dataset.themeKind!]));
 let appliedTheme = root.dataset.theme!;
 
-function showTheme(id: string) {
+const themeName = (id: string) => builtInNames[id] ?? findCustom(id)?.name ?? "Theme";
+const systemDefault = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "daylight");
+
+/** Shows a theme without remembering it. Returns false for one that no longer exists. */
+function showTheme(id: string): boolean {
+  const own = findCustom(id);
+  if (!own && !builtInKinds[id]) return false;
+  const kind = own ? own.kind : builtInKinds[id];
   root.dataset.theme = id;
+  root.dataset.themeKind = kind;
+  paintTokens(root, own ?? null);
+  const giscus = own ? (kind === "dark" ? "dark" : "light") : giscusThemes[id];
   const frame = document.querySelector<HTMLIFrameElement>("iframe.giscus-frame");
-  frame?.contentWindow?.postMessage({ giscus: { setConfig: { theme: giscusThemes[id] ?? "preferred_color_scheme" } } }, "https://giscus.app");
+  frame?.contentWindow?.postMessage({ giscus: { setConfig: { theme: giscus ?? "preferred_color_scheme" } } }, "https://giscus.app");
+  return true;
 }
 function applyTheme(id: string) {
+  if (!showTheme(id)) return;
   appliedTheme = id;
-  showTheme(id);
   try {
     localStorage.setItem("hub:theme", id);
   } catch {}
-  for (const n of $$("[data-theme-name]")) n.textContent = themeNames[id] ?? "Theme";
+  const name = themeName(id);
+  for (const n of $$("[data-theme-name]")) n.textContent = name;
   for (const b of $$<HTMLButtonElement>(".theme-option")) b.setAttribute("aria-pressed", String(b.dataset.themeId === id));
-  for (const b of $$<HTMLButtonElement>("[data-theme-open]")) b.setAttribute("aria-label", `Colour theme: ${themeNames[id]}. Change`);
+  for (const b of $$<HTMLButtonElement>("[data-theme-open]")) b.setAttribute("aria-label", `Colour theme: ${name}. Change`);
+  document.dispatchEvent(new CustomEvent("hub:theme-applied", { detail: id }));
 }
 applyTheme(appliedTheme);
+
+// Other scripts (the Theme studio) apply, preview and change themes by event.
+document.addEventListener("hub:apply-theme", (e) => applyTheme((e as CustomEvent<string>).detail));
+document.addEventListener("hub:preview-theme", (e) => showTheme((e as CustomEvent<string | null>).detail ?? appliedTheme));
+document.addEventListener("hub:themes-changed", () => {
+  // The theme in use was removed: fall back to the default for the system setting.
+  applyTheme(appliedTheme.startsWith(CUSTOM) && !findCustom(appliedTheme) ? systemDefault() : appliedTheme);
+});
+// Another tab changed the theme or the list.
+window.addEventListener("storage", (e) => {
+  if (e.key === "hub:theme" && e.newValue) applyTheme(e.newValue);
+  if (e.key === "hub:customThemes") document.dispatchEvent(new CustomEvent("hub:themes-changed"));
+});
+
+const normalise = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const dialog = document.querySelector<HTMLDialogElement>("#theme-dialog");
 if (dialog) {
   const filter = dialog.querySelector<HTMLInputElement>("#theme-filter")!;
-  const options = $$<HTMLButtonElement>(".theme-option", dialog);
+  const list = dialog.querySelector<HTMLUListElement>(".theme-list")!;
+  const ownHeading = list.querySelector<HTMLElement>("[data-own-heading]")!;
+  const ownEnd = list.querySelector<HTMLElement>("[data-own-end]")!;
   const empty = dialog.querySelector<HTMLElement>(".theme-empty")!;
-  const visible = () => options.filter((o) => !o.closest("li")!.hidden);
+  const options = () => $$<HTMLButtonElement>(".theme-option", list);
+  const visible = () => options().filter((o) => !o.closest("li")!.hidden);
+
+  // The visitor's own themes go at the top, rebuilt each time the picker opens.
+  const template = builtInOptions[0];
+  function renderOwn() {
+    for (const li of $$("li[data-own]", list)) li.replaceWith();
+    const own = loadCustomThemes();
+    ownHeading.hidden = ownEnd.hidden = own.length === 0;
+    for (const t of own) {
+      const b = template.cloneNode(true) as HTMLButtonElement;
+      b.dataset.themeId = CUSTOM + t.id;
+      b.dataset.themeKind = t.kind;
+      b.dataset.search = normalise(`${t.name} ${t.kind} yours ${t.author ?? ""}`);
+      const sw = $$<HTMLElement>(".swatches > span", b);
+      [t.tokens.bg, t.tokens.surface, t.tokens.accent, t.tokens.accent2, t.tokens.fg].forEach((c, i) => {
+        if (sw[i]) sw[i].style.background = c;
+      });
+      b.querySelector(".theme-option-name")!.textContent = t.name;
+      b.querySelector(".theme-option-kind")!.textContent = `${t.kind === "dark" ? "Dark" : "Light"} · ${t.author ? "by " + t.author : "yours"}`;
+      b.setAttribute("aria-pressed", String(b.dataset.themeId === appliedTheme));
+      const li = document.createElement("li");
+      li.dataset.own = "";
+      li.append(b);
+      ownEnd.before(li);
+    }
+  }
 
   for (const b of $$("[data-theme-open]"))
     b.addEventListener("click", () => {
+      renderOwn();
       filter.value = "";
       filter.dispatchEvent(new Event("input"));
       dialog.showModal();
-      options.find((o) => o.dataset.themeId === appliedTheme)?.focus();
+      options().find((o) => o.dataset.themeId === appliedTheme)?.focus();
     });
   // Closing without choosing puts the applied theme back.
   dialog.addEventListener("cancel", () => showTheme(appliedTheme));
@@ -73,20 +133,27 @@ if (dialog) {
     if (e.target === dialog) dialog.close(); // the backdrop
   });
   dialog.querySelector("[data-theme-close]")?.addEventListener("click", () => dialog.close());
-  dialog.querySelector(".theme-list")?.addEventListener("mouseleave", () => showTheme(appliedTheme));
+  list.addEventListener("mouseleave", () => showTheme(appliedTheme));
 
-  for (const o of options) {
-    const id = o.dataset.themeId!;
-    o.addEventListener("mouseenter", () => showTheme(id));
-    o.addEventListener("focus", () => showTheme(id));
-    o.addEventListener("click", () => {
-      applyTheme(id);
-      dialog.close();
-    });
-  }
+  const optionOf = (e: Event) => (e.target as Element).closest<HTMLButtonElement>(".theme-option");
+  list.addEventListener("mouseover", (e) => {
+    const o = optionOf(e);
+    if (o) showTheme(o.dataset.themeId!);
+  });
+  list.addEventListener("focusin", (e) => {
+    const o = optionOf(e);
+    if (o) showTheme(o.dataset.themeId!);
+  });
+  list.addEventListener("click", (e) => {
+    const o = optionOf(e);
+    if (!o) return;
+    applyTheme(o.dataset.themeId!);
+    dialog.close();
+  });
   filter.addEventListener("input", () => {
-    const q = filter.value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    for (const o of options) o.closest("li")!.hidden = !o.dataset.search!.includes(q);
+    const q = normalise(filter.value.trim());
+    for (const o of options()) o.closest("li")!.hidden = !o.dataset.search!.includes(q);
+    ownHeading.hidden = ownEnd.hidden = !visible().some((o) => o.dataset.themeId!.startsWith(CUSTOM));
     empty.hidden = visible().length > 0;
   });
   filter.addEventListener("keydown", (e) => {
@@ -99,14 +166,14 @@ if (dialog) {
       first.click();
     }
   });
-  dialog.querySelector(".theme-list")?.addEventListener("keydown", (e) => {
+  list.addEventListener("keydown", (e) => {
     const ev = e as KeyboardEvent;
     if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
     ev.preventDefault();
-    const list = visible();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const shown = visible();
+    const i = shown.indexOf(document.activeElement as HTMLButtonElement);
     if (ev.key === "ArrowUp" && i <= 0) return filter.focus();
-    list[Math.min(list.length - 1, Math.max(0, i + (ev.key === "ArrowDown" ? 1 : -1)))]?.focus();
+    shown[Math.min(shown.length - 1, Math.max(0, i + (ev.key === "ArrowDown" ? 1 : -1)))]?.focus();
   });
 }
 
