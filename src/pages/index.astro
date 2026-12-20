@@ -7,6 +7,7 @@ import { allPosts, postUrl } from "../lib/posts";
 
 const posts = await allPosts();
 const pinned = posts.find((p) => p.data.pinned);
+// Undefined when there are no published posts yet; the card then points to Community.
 const startHere = pinned ?? posts[0];
 const latest = posts.slice(0, 12);
 const times = posts.map((p) => p.data.date.getTime());
@@ -51,12 +52,21 @@ const rooms = [
 
     <div class="grid-2">
       <div class="card card-pad" data-continue>
-        <a class="continue" href={postUrl(startHere)} data-variant="start">
-          <span class="eyebrow">Start here</span>
-          <strong class="continue-title">{startHere.data.title}</strong>
-          <span class="muted">{startHere.data.description}</span>
-          <span class="link-strong">Read it →</span>
-        </a>
+        {startHere ? (
+          <a class="continue" href={postUrl(startHere)} data-variant="start">
+            <span class="eyebrow">Start here</span>
+            <strong class="continue-title">{startHere.data.title}</strong>
+            <span class="muted">{startHere.data.description}</span>
+            <span class="link-strong">Read it →</span>
+          </a>
+        ) : (
+          <a class="continue" href="/community/" data-variant="start">
+            <span class="eyebrow">Start here</span>
+            <strong class="continue-title">Say hello to the herd</strong>
+            <span class="muted">The first posts are on their way. Meanwhile, see how to join in.</span>
+            <span class="link-strong">Join the herd →</span>
+          </a>
+        )}
         <a class="continue" href="#" data-variant="progress" hidden>
           <span class="eyebrow">Continue reading · we kept your place</span>
           <strong class="continue-title" data-slot="title"></strong>
