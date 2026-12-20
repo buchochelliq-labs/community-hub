@@ -34,6 +34,10 @@ export const themes: Theme[] = [
   // Avó (Portuguese for grandmother): azulejo blue on glazed white, with ochre.
   { id: "avo", name: "Avó", kind: "light", label: "Light · azulejo blue", giscus: "light",
     tokens: { bg: "#f7f5ef", surface: "#ffffff", fg: "#14223d", muted: "#4d5a73", line: "#dde3ee", accent: "#1f4e9c", accentFg: "#ffffff", accentSoft: "#e3ebf8", accent2: "#e3a63a", scrim: "rgba(20,34,61,.4)" } },
+  // Tuga: the Portuguese flag. Green for buttons, links and the elephant,
+  // red for the calf, and the armillary sphere's gold for soft highlights.
+  { id: "tuga", name: "Tuga", kind: "light", label: "Light · Portuguese flag", giscus: "light",
+    tokens: { bg: "#fbf8f1", surface: "#ffffff", fg: "#13241b", muted: "#4f5d55", line: "#e5e0d2", accent: "#046a38", accentFg: "#ffffff", accentSoft: "#fff1b8", accent2: "#da291c", scrim: "rgba(19,36,27,.4)" } },
   { id: "daylight", name: "Daylight", kind: "light", label: "Light", giscus: "light",
     tokens: { bg: "#f6f7fb", surface: "#ffffff", fg: "#161a23", muted: "#576070", line: "#e3e6ee", accent: "#4f46e5", accentFg: "#ffffff", accentSoft: "#ecebff", accent2: "#f97362", scrim: "rgba(20,24,32,.4)" } },
   { id: "parchment", name: "Parchment", kind: "light", label: "Light", giscus: "light",
