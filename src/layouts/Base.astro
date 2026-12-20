@@ -4,6 +4,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "../styles/global.css";
 import { site, sections, sectionKeys, extraNav } from "../site.config";
 import { themes, themeCss, defaultThemes } from "../lib/themes";
+import ElephantMark from "../components/ElephantMark.astro";
 
 interface Props {
   title?: string;
@@ -57,11 +58,7 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
     <header class="site-header">
       <div class="wrap header-row">
         <a class="brand" href="/">
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <rect width="34" height="34" rx="10" fill="var(--accent)" />
-            <circle cx="13" cy="17" r="6" fill="none" stroke="var(--accent-fg)" stroke-width="2.4" />
-            <circle cx="21" cy="17" r="6" fill="none" stroke="var(--accent-2)" stroke-width="2.4" />
-          </svg>
+          <ElephantMark />
           <span>{site.shortName}</span>
         </a>
         <nav class="main-nav" aria-label="Main">
@@ -87,7 +84,7 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
     </main>
     <footer class="site-footer">
       <div class="wrap footer-row">
-        <span>© {new Date().getFullYear()} Buchochelliq Labs · Made in the open</span>
+        <span class="footer-brand"><ElephantMark size={22} /> © {new Date().getFullYear()} Buchochelliq Labs · Made in the open, together</span>
         <span class="footer-links">
           <a href="/community/">Community</a>
           <a href="/tags/">Tags</a>

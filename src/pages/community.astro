@@ -2,6 +2,7 @@
 import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
 import Avatar from "../components/Avatar.astro";
+import Herd from "../components/Herd.astro";
 import { site } from "../site.config";
 
 const authors = await getCollection("authors");
@@ -25,6 +26,7 @@ const rules = [
   ["Assume good intent", "Everyone here is learning something."],
   ["Credit generously", "Name the people whose work you build on."],
   ["Keep it kind", "Critique the work, never the person."],
+  ["Make room", "Welcome newcomers. Every question was someone's first once."],
 ];
 ---
 <Base title="Community" description="How to join in: follow, discuss, write and keep a developer diary." current="community">
@@ -63,7 +65,7 @@ const rules = [
 
     <div class:list={["grid-2", { "grid-1": !site.communityCall }]}>
       <section class="card card-pad stack">
-        <h2 class="h-lg">People who write here</h2>
+        <div class="stack-xs"><h2 class="h-lg">The herd</h2><p class="muted small">The people who write here. There's always room for one more.</p></div>
         <ul class="people">
           {authors.map((a) => (
             <li class="person">
@@ -91,8 +93,12 @@ const rules = [
     </div>
 
     <section class="card card-pad rules">
-      <h2 class="h-lg">How we talk to each other</h2>
-      <ul class="grid-3 plain">
+      <div class="rules-head">
+        <Herd class="rules-art" />
+        <h2 class="h-lg">How we look after each other</h2>
+        <p class="muted small">An elephant herd looks out for every member, the smallest most of all. We try to do the same.</p>
+      </div>
+      <ul class="grid-2x plain">
         {rules.map(([title, text]) => <li class="stack-xs"><strong>{title}</strong><span class="muted small">{text}</span></li>)}
       </ul>
     </section>

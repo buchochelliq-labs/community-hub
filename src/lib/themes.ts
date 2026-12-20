@@ -37,6 +37,8 @@ export const themes: Theme[] = [
     tokens: { bg: "#1b2230", surface: "#232c3c", fg: "#e5eaf2", muted: "#a6b0c1", line: "#344055", accent: "#6fd0c9", accentFg: "#0d2224", accentSoft: "#1f4248", accent2: "#f2b56b", scrim: "rgba(0,0,0,.55)" } },
   { id: "ember", name: "Ember", kind: "dark", label: "Dark", giscus: "dark",
     tokens: { bg: "#191614", surface: "#231f1c", fg: "#f3ede6", muted: "#b5ab9f", line: "#3a332d", accent: "#ff9f5a", accentFg: "#1a120b", accentSoft: "#3b2817", accent2: "#8fd3a8", scrim: "rgba(0,0,0,.6)" } },
+  { id: "elephant", name: "Elephant", kind: "dark", label: "Dark · warm grey", giscus: "dark_dimmed",
+    tokens: { bg: "#232226", surface: "#2d2c31", fg: "#f1eee9", muted: "#b9b3ab", line: "#46444b", accent: "#bcb6cc", accentFg: "#232226", accentSoft: "#3b3946", accent2: "#e6b86a", scrim: "rgba(0,0,0,.6)" } },
   { id: "contrast", name: "High contrast", kind: "dark", label: "Dark · high contrast", giscus: "dark_high_contrast",
     tokens: { bg: "#000000", surface: "#0b0b0b", fg: "#ffffff", muted: "#dcdcdc", line: "#ffffff", accent: "#ffd60a", accentFg: "#000000", accentSoft: "#2b2500", accent2: "#4cc9f0", scrim: "rgba(0,0,0,.75)" } },
 ];

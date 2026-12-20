@@ -1,0 +1,36 @@
+---
+/**
+ * A grown-up elephant and a calf holding on to its tail: the hub's picture
+ * of looking out for each other. Drawn in the theme's accent colours.
+ */
+interface Props { class?: string }
+const { class: cls } = Astro.props;
+---
+<svg class:list={["herd", cls]} width="360" height="270" viewBox="0 0 360 270" aria-hidden="true">
+  <circle cx="250" cy="70" r="46" fill="var(--accent-soft)" />
+  <path d="M14 228 H346" stroke="var(--line)" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 10" />
+  <!-- the grown-up -->
+  <g fill="var(--accent)">
+    <rect x="124" y="150" width="28" height="74" rx="12" />
+    <rect x="160" y="156" width="26" height="68" rx="12" />
+    <rect x="206" y="156" width="26" height="68" rx="12" />
+    <rect x="238" y="150" width="28" height="74" rx="12" />
+    <ellipse cx="196" cy="128" rx="84" ry="60" />
+    <circle cx="112" cy="104" r="44" />
+  </g>
+  <path d="M84 120 C 66 146, 62 178, 72 206 C 76 216, 90 216, 90 204" fill="none" stroke="var(--accent)" stroke-width="20" stroke-linecap="round" />
+  <path d="M276 116 C 290 130, 297 144, 295 156" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" />
+  <path d="M128 66 C 168 60, 178 104, 170 128 C 162 150, 136 150, 124 132 Z" fill="var(--accent)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round" />
+  <path d="M88 132 C 80 144, 70 148, 58 146" fill="none" stroke="#f5efe3" stroke-width="7" stroke-linecap="round" />
+  <circle cx="98" cy="96" r="4.5" fill="var(--accent-fg)" />
+  <!-- the little one, holding on -->
+  <g fill="var(--accent-2)">
+    <rect x="292" y="196" width="15" height="30" rx="7" />
+    <rect x="326" y="196" width="15" height="30" rx="7" />
+    <ellipse cx="318" cy="190" rx="34" ry="24" />
+    <circle cx="290" cy="178" r="20" />
+  </g>
+  <path d="M274 186 C 262 176, 270 158, 292 156" fill="none" stroke="var(--accent-2)" stroke-width="8" stroke-linecap="round" />
+  <path d="M296 162 C 314 160, 316 182, 310 192 C 304 200, 294 198, 292 190 Z" fill="var(--accent-2)" stroke="var(--bg)" stroke-width="3" stroke-linejoin="round" />
+  <circle cx="284" cy="174" r="2.6" fill="var(--bg)" />
+</svg>
