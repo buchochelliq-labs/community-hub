@@ -302,7 +302,17 @@ if (article) {
   const headings = $$<HTMLHeadingElement>(".prose h2", article);
   let queued = false;
   let lastSaved = 0;
-  const update = () => {
+  const RESUME = "#continue-reading";
+  // Arriving from "Continue reading": scroll back to where they were, then
+  // drop the marker so a reload or a shared link starts at the top.
+  const resumeFrom = location.hash === RESUME ? load<Progress>("progress", {})[id] : undefined;
+  if (location.hash === RESUME) history.replaceState(null, "", location.pathname + location.search);
+  if (resumeFrom) {
+    const r = article.getBoundingClientRect();
+    const total = r.height - innerHeight;
+    if (total > 0) scrollTo({ top: scrollY + r.top + (total * resumeFrom.pct) / 100, behavior: "instant" as ScrollBehavior });
+  }
+  const update = (initial = false) => {
     queued = false;
     const r = article.getBoundingClientRect();
     const total = r.height - innerHeight;
@@ -312,6 +322,9 @@ if (article) {
     lastSaved = Date.now();
     const heading = headings.filter((h) => h.getBoundingClientRect().top < innerHeight / 3).pop()?.textContent?.trim();
     const all = load<Progress>("progress", {});
+    // Opening a post you've read before mustn't wipe your place: only
+    // scrolling records progress for it.
+    if (initial && all[id]) return;
     all[id] = { title: article.dataset.title!, url: location.pathname, pct, heading, at: Date.now() };
     // Keep the 20 most recent.
     const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 20);
@@ -320,10 +333,10 @@ if (article) {
   addEventListener("scroll", () => {
     if (!queued) {
       queued = true;
-      requestAnimationFrame(update);
+      requestAnimationFrame(() => update());
     }
   }, { passive: true });
-  update();
+  update(true);
 }
 
 // Home: pick up where you left off, else your reading list, else the default card.
@@ -338,7 +351,7 @@ if (cont) {
   };
   if (inProgress) {
     const v = cont.querySelector<HTMLElement>('[data-variant="progress"]')!;
-    (v as HTMLAnchorElement).href = inProgress.url;
+    (v as HTMLAnchorElement).href = inProgress.url + "#continue-reading";
     v.querySelector("[data-slot=title]")!.textContent = inProgress.title;
     v.querySelector("[data-slot=where]")!.textContent = inProgress.heading
       ? `You stopped at “${inProgress.heading}”`
