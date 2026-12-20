@@ -29,7 +29,7 @@ test("a valid theme passes, keeps only known fields, and has no warnings", () =>
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
   assert.equal(t?.tokens.bg, "#f6f7fb");
-  assert.equal((t as Record<string, unknown>).extra, undefined);
+  assert.ok(t && !("extra" in t));
 });
 
 test("bad themes are refused with reasons", () => {
