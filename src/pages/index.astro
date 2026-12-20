@@ -4,12 +4,15 @@ import PostCard from "../components/PostCard.astro";
 import Herd from "../components/Herd.astro";
 import { site, sections, sectionKeys } from "../site.config";
 import { allPosts, postUrl } from "../lib/posts";
+import { themes } from "../lib/themes";
 
 const posts = await allPosts();
 const pinned = posts.find((p) => p.data.pinned);
 // Undefined when there are no published posts yet; the card then points to Community.
 const startHere = pinned ?? posts[0];
 const latest = posts.slice(0, 12);
+// "Make it yours": a few themes to try in one click.
+const tryThemes = ["mae", "avo", "tuga", "elephant", "midnight"].map((id) => themes.find((t) => t.id === id)!).filter(Boolean);
 const times = posts.map((p) => p.data.date.getTime());
 
 const rooms = [
@@ -119,6 +122,24 @@ const rooms = [
       </ul>
       <p class="empty-box" data-feed-empty hidden></p>
       {latest.length === 0 && <p class="empty-box">No posts yet.</p>}
+    </section>
+
+    <section class="card-xl make-yours" aria-labelledby="make-yours-title">
+      <div class="make-yours-text">
+        <p class="eyebrow">Make it yours</p>
+        <h2 class="h-xl" id="make-yours-title">Paint the hub your colours.</h2>
+        <p class="muted">Try a theme with one click, or make your own in the Theme studio and share it with the herd.</p>
+        <a class="link-strong" href="/themes/">Open the Theme studio →</a>
+      </div>
+      <div class="make-yours-themes" role="group" aria-label="Try a theme">
+        {tryThemes.map((t) => (
+          <button type="button" class="try-theme" data-apply-theme={t.id} aria-pressed="false"
+            style={`--t-bg:${t.tokens.bg};--t-surface:${t.tokens.surface};--t-fg:${t.tokens.fg};--t-accent:${t.tokens.accent};--t-accent2:${t.tokens.accent2};--t-line:${t.tokens.line}`}>
+            <span class="try-theme-art" aria-hidden="true"><i></i><i></i><b></b><b></b></span>
+            <span class="try-theme-name">{t.name}</span>
+          </button>
+        ))}
+      </div>
     </section>
 
     <section class="band">

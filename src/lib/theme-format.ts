@@ -128,3 +128,57 @@ export function checkTheme(input: unknown): Checked {
 /** A name to an id: "Café Noir" → "cafe-noir". */
 export const slugify = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "my-theme";
+
+// ---------- fixing contrast ----------
+
+function toHsl(c: string): [number, number, number] {
+  const h = hex6(c);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const hue = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, s, l];
+}
+
+function fromHsl(h: number, s: number, l: number): string {
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return "#" + [f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Which token to change to fix a failing pair: the text colour, except where
+ * the pair is body text on the soft accent, where changing the text would
+ * upset every other check, so the soft accent moves instead.
+ */
+export function tokenToFix(check: { fg: TokenKey; bg: TokenKey }): { change: TokenKey; against: TokenKey } {
+  return check.fg === "fg" && check.bg === "accentSoft" ? { change: "accentSoft", against: "fg" } : { change: check.fg, against: check.bg };
+}
+
+/**
+ * The nearest colour to `colour`, keeping its hue and saturation, that reaches
+ * `min` contrast against `other`: lighter or darker, whichever needs less
+ * change. Undefined if neither direction gets there.
+ */
+export function nearestReadable(colour: string, other: string, min: number): string | undefined {
+  const [h, s, l] = toHsl(colour);
+  const target = min + 0.05; // a little headroom, so rounding never drops it below
+  // Whole-percent steps (no floating-point drift), ending exactly at black
+  // or white, so the endpoint is always tried.
+  const tryDir = (dir: 1 | -1) => {
+    for (let i = 1; i <= 100; i++) {
+      const nl = Math.min(1, Math.max(0, l + (dir * i) / 100));
+      const c = fromHsl(h, s, nl);
+      if (contrast(c, other) >= target) return { c, step: Math.abs(nl - l) };
+      if (nl === 0 || nl === 1) return undefined;
+    }
+    return undefined;
+  };
+  const best = [tryDir(1), tryDir(-1)].filter((x): x is { c: string; step: number } => !!x).sort((a, b) => a.step - b.step)[0];
+  return best?.c;
+}
