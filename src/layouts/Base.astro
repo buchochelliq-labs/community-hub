@@ -104,7 +104,7 @@ const giscusThemes = Object.fromEntries(themes.map((t) => [t.id, t.giscus]));
         <ul class="theme-list">
           {themes.map((t) => (
             <li>
-              <button type="button" class="theme-option" data-theme-id={t.id} data-search={`${t.name} ${t.label}`.toLowerCase()} aria-pressed="false">
+              <button type="button" class="theme-option" data-theme-id={t.id} data-search={`${t.name} ${t.label}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()} aria-pressed="false">
                 <span class="swatches" aria-hidden="true">
                   {[t.tokens.bg, t.tokens.surface, t.tokens.accent, t.tokens.accent2, t.tokens.fg].map((c) => <span style={`background:${c}`} />)}
                 </span>

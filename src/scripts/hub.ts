@@ -85,7 +85,7 @@ if (dialog) {
     });
   }
   filter.addEventListener("input", () => {
-    const q = filter.value.trim().toLowerCase();
+    const q = filter.value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     for (const o of options) o.closest("li")!.hidden = !o.dataset.search!.includes(q);
     empty.hidden = visible().length > 0;
   });

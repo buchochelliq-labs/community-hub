@@ -27,6 +27,13 @@ export interface Theme {
 }
 
 export const themes: Theme[] = [
+  // Mãe (Portuguese for mum): the purple of the Buchochelliq Labs elephant,
+  // one of Mum's favourite colours.
+  { id: "mae", name: "Mãe", kind: "dark", label: "Dark · purple", giscus: "dark",
+    tokens: { bg: "#1d1426", surface: "#271b33", fg: "#f4eefa", muted: "#bfb0d0", line: "#3d2d4f", accent: "#c49bff", accentFg: "#1d1426", accentSoft: "#3a2753", accent2: "#ffc6e0", scrim: "rgba(10,4,16,.65)" } },
+  // Avó (Portuguese for grandmother): azulejo blue on glazed white, with ochre.
+  { id: "avo", name: "Avó", kind: "light", label: "Light · azulejo blue", giscus: "light",
+    tokens: { bg: "#f7f5ef", surface: "#ffffff", fg: "#14223d", muted: "#4d5a73", line: "#dde3ee", accent: "#1f4e9c", accentFg: "#ffffff", accentSoft: "#e3ebf8", accent2: "#e3a63a", scrim: "rgba(20,34,61,.4)" } },
   { id: "daylight", name: "Daylight", kind: "light", label: "Light", giscus: "light",
     tokens: { bg: "#f6f7fb", surface: "#ffffff", fg: "#161a23", muted: "#576070", line: "#e3e6ee", accent: "#4f46e5", accentFg: "#ffffff", accentSoft: "#ecebff", accent2: "#f97362", scrim: "rgba(20,24,32,.4)" } },
   { id: "parchment", name: "Parchment", kind: "light", label: "Light", giscus: "light",
