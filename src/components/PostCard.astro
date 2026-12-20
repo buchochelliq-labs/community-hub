@@ -1,0 +1,38 @@
+---
+import { getEntries } from "astro:content";
+import { sections } from "../site.config";
+import { formatDate, postUrl, readingMinutes, postKey, type Post } from "../lib/posts";
+import SaveButton from "./SaveButton.astro";
+import Avatar from "./Avatar.astro";
+
+interface Props {
+  post: Post;
+}
+const { post } = Astro.props;
+const url = postUrl(post);
+const authors = await getEntries(post.data.authors);
+const byline = authors.map((a) => a.data.name).join(", ");
+---
+<li>
+  <article class="card post-card" data-post-id={postKey(post)} data-post-section={post.section} data-post-time={post.data.date.getTime()}>
+    <div class="post-card-top">
+      <p class="chips">
+        <a class="chip" href={`/${post.section}/`}>{sections[post.section].singular}</a>
+        <span class="new-badge"><span class="dot" aria-hidden="true"></span>New for you</span>
+        {post.data.project && <span class="chip chip-line">{post.data.project}</span>}
+        {post.data.draft && <span class="chip chip-draft">Draft</span>}
+      </p>
+      <SaveButton id={postKey(post)} title={post.data.title} url={url} />
+    </div>
+    <h3><a href={url}>{post.data.title}</a></h3>
+    <p class="summary">{post.data.description}</p>
+    <p class="byline">
+      <Avatar name={authors[0]?.data.name ?? "Buchochelliq Labs"} />
+      <span class="byline-name">{byline}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, "short")}</time>
+      <span aria-hidden="true">·</span>
+      <span>{readingMinutes(post)} min</span>
+    </p>
+  </article>
+</li>

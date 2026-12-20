@@ -59,9 +59,9 @@ preview.
 
 ## Later, when needed
 
-- **Comments and reactions:** GitHub Discussions via giscus (no backend), or
-  Cloudflare D1 with a small Worker.
+- ~~**Comments and reactions:**~~ done: giscus, stored in GitHub Discussions.
+  Set `GISCUS_REPO_ID` and `GISCUS_CATEGORY_ID` (see the README) to turn it on.
 - **A "latest tools" panel:** from the marketplace's `/api/v1/tools`, fetched
   at build time.
-- **Search:** Pagefind, which indexes the static build and runs in the
-  browser.
+- ~~**Search:**~~ done: Pagefind indexes the build, and `/search/` runs it in
+  the browser.

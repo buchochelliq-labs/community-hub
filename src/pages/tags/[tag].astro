@@ -1,6 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
-import PostList from "../../components/PostList.astro";
+import PostCard from "../../components/PostCard.astro";
 import { allPosts, slug, type Post } from "../../lib/posts";
 
 export async function getStaticPaths() {
@@ -17,6 +17,11 @@ export async function getStaticPaths() {
 const { name, posts } = Astro.props;
 ---
 <Base title={`#${name}`}>
-  <header class="page-head"><h1>#{name}</h1></header>
-  <PostList posts={posts} showSection />
+  <header class="page-head">
+    <div>
+      <h1 class="display">#{name}</h1>
+      <p class="lede">{posts.length} {posts.length === 1 ? "post" : "posts"} tagged {name}. <a href="/tags/">All tags</a></p>
+    </div>
+  </header>
+  <ul class="card-grid">{posts.map((p) => <PostCard post={p} />)}</ul>
 </Base>

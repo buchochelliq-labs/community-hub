@@ -1,0 +1,225 @@
+---
+/**
+ * The Theme studio: make a theme, use it, download it or share it as a link;
+ * install one from a file or a link; and browse themes the community
+ * published on the marketplace. Everything a visitor makes or installs stays
+ * in their browser (see src/scripts/theme-store.ts).
+ */
+import Base from "../layouts/Base.astro";
+import ElephantMark from "../components/ElephantMark.astro";
+import Herd from "../components/Herd.astro";
+import Avatar from "../components/Avatar.astro";
+import { site } from "../site.config";
+import { themes } from "../lib/themes";
+import { tokenKeys, tokenInfo } from "../lib/theme-format";
+import { loadCommunityThemes } from "../lib/marketplace-themes";
+
+const community = await loadCommunityThemes(site.marketplaceUrl);
+const market = site.marketplaceUrl?.replace(/\/$/, "");
+// The builder's starting points: every built-in theme, as theme files.
+const starters = themes.map((t) => ({ id: t.id, name: t.name, kind: t.kind, tokens: t.tokens }));
+const editable = tokenKeys.filter((k) => k !== "scrim");
+---
+<Base title="Theme studio" description="Make your own colour theme for the hub, install themes from the community, and share yours on the marketplace." current="themes">
+  <div class="stack-xl">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Theme studio</p>
+        <h1 class="display">Paint the hub your colours.</h1>
+        <p class="lede">Make a theme, use it straight away, and share it with everyone. Themes made by the community live on the marketplace, ready to install.</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-accent" href="#make">Make a theme</a>
+        <a class="btn btn-quiet" href="#community">Browse community themes</a>
+      </div>
+    </header>
+
+    <!-- A theme someone shared by link (#share=…). Filled in by the script. -->
+    <section class="card card-pad shared-theme" data-shared hidden aria-live="polite">
+      <div class="row-between wrap-row">
+        <div class="stack-xs">
+          <p class="eyebrow">Someone shared a theme with you</p>
+          <h2 class="h-lg" data-shared-name></h2>
+          <p class="muted small" data-shared-note></p>
+        </div>
+        <span class="swatches swatches-lg" data-shared-swatches aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-accent" data-shared-install>Install and use it</button>
+        <button type="button" class="btn btn-quiet" data-shared-edit>Open in the studio</button>
+        <button type="button" class="btn btn-quiet" data-shared-dismiss>No thanks</button>
+      </div>
+    </section>
+
+    <section class="stack" aria-labelledby="yours-title">
+      <div class="row-between wrap-row">
+        <div>
+          <h2 class="h-xl" id="yours-title">Your themes</h2>
+          <p class="muted">Themes you make or install. They're in the theme picker too, and kept in this browser only.</p>
+        </div>
+        <label class="btn btn-quiet file-btn">
+          <input type="file" accept=".json,application/json" data-import class="visually-hidden" />
+          Install from a file
+        </label>
+      </div>
+      <p class="import-status small" data-import-status role="status" hidden></p>
+      <ul class="theme-cards" data-own-list></ul>
+      <div class="empty-box drop-zone" data-own-empty>
+        You haven't made or installed a theme yet. Make one below, or drop a theme file here.
+      </div>
+    </section>
+
+    <section class="stack" id="make" aria-labelledby="make-title">
+      <div>
+        <h2 class="h-xl" id="make-title">Make a theme</h2>
+        <p class="muted">Start from any theme, change the colours, and watch the preview. The checks tell you when text gets hard to read.</p>
+      </div>
+      <form class="studio" data-studio>
+        <div class="studio-controls card card-pad">
+          <div class="field-row">
+            <label class="field">
+              <span>Start from</span>
+              <select data-start>
+                {starters.map((t) => <option value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            <fieldset class="field">
+              <legend>Kind</legend>
+              <div class="segmented">
+                <label><input type="radio" name="kind" value="light" checked /> Light</label>
+                <label><input type="radio" name="kind" value="dark" /> Dark</label>
+              </div>
+            </fieldset>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" name="name" maxlength="40" required placeholder="Sunset over Lisbon" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Your name <span class="muted">(optional)</span></span>
+              <input type="text" name="author" maxlength="39" placeholder="GitHub username" autocomplete="off" />
+            </label>
+          </div>
+          <label class="field">
+            <span>A line about it <span class="muted">(optional)</span></span>
+            <input type="text" name="description" maxlength="200" placeholder="Warm evening light, easy on the eyes." autocomplete="off" />
+          </label>
+          <div class="colours">
+            {editable.map((k) => (
+              <div class="colour">
+                <input type="color" id={`c-${k}`} data-token={k} aria-describedby={`h-${k}`} />
+                <label for={`c-${k}`}><strong>{tokenInfo[k].label}</strong><span class="muted small" id={`h-${k}`}>{tokenInfo[k].help}</span></label>
+                <input type="text" class="hex" data-hex={k} aria-label={`${tokenInfo[k].label} as hex`} maxlength="7" spellcheck="false" autocomplete="off" />
+              </div>
+            ))}
+          </div>
+          <details class="checks" open>
+            <summary><strong>Readability</strong> <span class="muted small" data-check-summary></span></summary>
+            <ul data-checks></ul>
+          </details>
+          <div class="row">
+            <button type="submit" class="btn btn-accent">Save and use it</button>
+            <button type="button" class="btn btn-quiet" data-download>Download file</button>
+            <button type="button" class="btn btn-quiet" data-share>Copy share link</button>
+            <button type="button" class="btn btn-quiet" data-try aria-pressed="false">Try on the whole page</button>
+          </div>
+          <p class="small muted" data-studio-status role="status"></p>
+        </div>
+
+        <div class="studio-preview" data-preview aria-label="Preview">
+          <div class="preview-head">
+            <span class="brand"><ElephantMark size={26} /><span>Community Hub</span></span>
+            <span class="preview-nav"><span aria-current="page">Articles</span><span>Blog</span><span>Diaries</span></span>
+          </div>
+          <div class="preview-body">
+            <p class="eyebrow">Preview</p>
+            <p class="preview-title">Where Buchochelliq Labs builds in the open.</p>
+            <p class="muted">Quiet text looks like this: dates, captions and hints.</p>
+            <div class="row">
+              <span class="btn btn-accent btn-sm">Join the community</span>
+              <span class="pill">+ Follow</span>
+              <span class="chip">Article</span>
+              <span class="chip chip-line">#design</span>
+            </div>
+            <article class="card card-pad preview-card">
+              <div class="post-card-top"><span class="chip">Diary</span><span class="new-badge" style="display:inline-flex">● New</span></div>
+              <strong class="preview-card-title">Week 12: the herd grows</strong>
+              <span class="muted small">What we shipped, what broke, and what we learned. <a href="#make" class="link-strong">Read more →</a></span>
+              <span class="byline"><Avatar name="Ana Sousa" size={28} /><span class="small">Ana Sousa · 3 min read</span></span>
+            </article>
+          </div>
+          <Herd class="preview-herd" />
+        </div>
+      </form>
+    </section>
+
+    <section class="stack" id="community" aria-labelledby="community-title">
+      <div class="row-between wrap-row">
+        <div>
+          <h2 class="h-xl" id="community-title">Community themes</h2>
+          <p class="muted">Made by people in the community and published on the marketplace. Hover to preview, install with one click, or remix one into your own.</p>
+        </div>
+        {market && <a class="btn btn-quiet" href={`${market}/tools?ns=community-hub&kind=hub-theme`}>All themes on the marketplace ↗</a>}
+      </div>
+      {community.length > 0 ? (
+        <ul class="theme-cards">
+          {community.map((c) => (
+            <li class="card theme-card" data-community={JSON.stringify(c.theme)}>
+              <span class="theme-card-art" style={`background:${c.theme.tokens.bg};border-color:${c.theme.tokens.line}`} aria-hidden="true">
+                <span style={`background:${c.theme.tokens.surface};border-color:${c.theme.tokens.line}`}>
+                  <i style={`background:${c.theme.tokens.fg}`}></i><i style={`background:${c.theme.tokens.muted}`}></i>
+                  <b style={`background:${c.theme.tokens.accent}`}></b><b style={`background:${c.theme.tokens.accent2}`}></b>
+                </span>
+              </span>
+              <div class="theme-card-text">
+                <strong>{c.theme.name}</strong>
+                <span class="muted small">{c.theme.kind === "dark" ? "Dark" : "Light"} · by {c.theme.author} · v{c.version}</span>
+                {c.theme.description && <span class="small">{c.theme.description}</span>}
+                {c.lowContrast && <span class="small warn">Some text is low contrast</span>}
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-accent btn-sm" data-install>Install</button>
+                <button type="button" class="btn btn-quiet btn-sm" data-remix>Remix</button>
+                <a class="btn btn-quiet btn-sm" href={c.url}>Details ↗</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="empty-box">
+          {market
+            ? "No community themes yet. Yours could be the first: make one above and share it below."
+            : "The marketplace's theme shelf opens soon. Until then, share themes as files or links, and post them in Discussions."}
+        </div>
+      )}
+    </section>
+
+    <section class="band share-band" aria-labelledby="share-title">
+      <div class="stack">
+        <div>
+          <h2 class="h-xl" id="share-title">Share yours with the herd</h2>
+          <p class="band-lede">A theme on the marketplace shows up here for everyone, and anyone can install it in one click.</p>
+        </div>
+        <ol class="share-steps">
+          <li><strong>Download your theme file</strong><span class="muted">Use <em>Download file</em> in the studio. It's a small <code>.hub-theme.json</code>.</span></li>
+          <li><strong>Publish it on GitHub</strong><span class="muted">Put the file in a repository, push a tag such as <code>v1.0.0</code>, and attach the file to that tag's release.</span></li>
+          <li><strong>List it on the marketplace</strong><span class="muted">Submit a listing in the <em>Community Hub</em> namespace, of kind <em>Hub theme</em>, with release files <code>*.hub-theme.json</code>. A maintainer has a look.</span></li>
+          <li><strong>It appears here</strong><span class="muted">Once listed, it's on this page from the next update of the hub. New versions follow your releases.</span></li>
+        </ol>
+        <div class="row">
+          {market
+            ? <a class="btn btn-ink" href={`${market}/submit`}>Submit to the marketplace ↗</a>
+            : <a class="btn btn-ink" href={`${site.discussionsUrl}/categories/show-and-tell`}>Share it in Discussions ↗</a>}
+          <a class="btn btn-quiet" href="/theme.schema.json">The theme file format</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="application/json" id="theme-starters" is:inline set:html={JSON.stringify(starters)} />
+</Base>
+
+<script>
+  import "../scripts/theme-studio";
+</script>

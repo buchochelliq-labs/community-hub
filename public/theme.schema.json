@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "/theme.schema.json",
+  "title": "Buchochelliq Labs Community Hub theme",
+  "description": "A colour theme for the Community Hub. Make one in the Theme studio (/themes/), publish it as a GitHub release asset named *.hub-theme.json, and list it on the marketplace in the community-hub namespace as kind \"hub-theme\". The hub also checks that text colours meet WCAG AA contrast (4.5:1) and flags themes that do not.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "id",
+    "name",
+    "kind",
+    "tokens"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "buchochelliq-hub-theme"
+    },
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+      "description": "Unique among your themes; installing a theme with the same id replaces it."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "kind": {
+      "enum": [
+        "light",
+        "dark"
+      ]
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 39,
+      "description": "Usually your GitHub username."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "tokens": {
+      "type": "object",
+      "required": [
+        "bg",
+        "surface",
+        "fg",
+        "muted",
+        "line",
+        "accent",
+        "accentFg",
+        "accentSoft",
+        "accent2",
+        "scrim"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "fg": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "muted": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "line": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "accentFg": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "accentSoft": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "accent2": {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "scrim": {
+          "type": "string",
+          "description": "Behind dialogs: a hex colour or rgba()."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "format": "buchochelliq-hub-theme",
+      "version": 1,
+      "id": "harbour-lights",
+      "name": "Harbour lights",
+      "kind": "dark",
+      "author": "octocat",
+      "description": "Teal and amber on deep blue.",
+      "tokens": {
+        "bg": "#1b2230",
+        "surface": "#232c3c",
+        "fg": "#e5eaf2",
+        "muted": "#a6b0c1",
+        "line": "#344055",
+        "accent": "#6fd0c9",
+        "accentFg": "#0d2224",
+        "accentSoft": "#1f4248",
+        "accent2": "#f2b56b",
+        "scrim": "rgba(0,0,0,.55)"
+      }
+    }
+  ]
+}

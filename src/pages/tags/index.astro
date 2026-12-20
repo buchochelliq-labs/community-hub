@@ -7,8 +7,8 @@ for (const p of await allPosts()) for (const t of p.data.tags) counts.set(t, (co
 const tags = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 ---
 <Base title="Tags">
-  <header class="page-head"><h1>Tags</h1></header>
-  {tags.length === 0 ? <p class="empty">No tags yet.</p> : (
-    <p class="tags big">{tags.map(([t, n]) => <a href={tagUrl(t)}>#{t} <span class="count">{n}</span></a>)}</p>
+  <header class="page-head"><div><h1 class="display">Tags</h1><p class="lede">Every topic on the hub.</p></div></header>
+  {tags.length === 0 ? <p class="empty-box">No tags yet.</p> : (
+    <p class="chips big">{tags.map(([t, n]) => <a class="chip chip-line" href={tagUrl(t)}>#{t} <span class="muted">{n}</span></a>)}</p>
   )}
 </Base>

@@ -17,6 +17,8 @@ export async function allPosts(): Promise<Post[]> {
 }
 
 export const postUrl = (p: Post) => `/${p.section}/${p.id}/`;
+/** A post's id across sections, for saves and reading progress. */
+export const postKey = (p: Post) => `${p.section}/${p.id}`;
 export const tagUrl = (tag: string) => `/tags/${slug(tag)}/`;
 export const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -25,5 +27,5 @@ export function readingMinutes(p: Post): number {
   return Math.max(1, Math.round(words / 220));
 }
 
-export const formatDate = (d: Date) =>
-  d.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+export const formatDate = (d: Date, month: "long" | "short" = "long") =>
+  d.toLocaleDateString("en-GB", { year: "numeric", month, day: "numeric", timeZone: "UTC" });

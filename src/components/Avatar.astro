@@ -1,0 +1,10 @@
+---
+/** An author's initials in a circle. */
+interface Props {
+  name: string;
+  size?: number;
+}
+const { name, size = 30 } = Astro.props;
+const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+---
+<span class="avatar" aria-hidden="true" style={`--size:${size}px`}>{initials}</span>

@@ -1,0 +1,32 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Search" description="Search every announcement, article, blog post and diary entry." current="search">
+  <header class="page-head">
+    <div>
+      <h1 class="display">Search</h1>
+      <p class="lede">Every announcement, article, blog post and diary entry. Press <kbd>/</kbd> on any page to come here.</p>
+    </div>
+  </header>
+  <!-- Pagefind indexes the built site (npm run build); in npm run dev there is no index yet. -->
+  <div id="search" class="search">
+    <noscript>
+      <p>Search needs JavaScript. Browse by <a href="/tags/">tag</a> or section instead.</p>
+    </noscript>
+  </div>
+  <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline>
+    (function () {
+      var box = document.getElementById("search");
+      if (typeof PagefindUI === "undefined") {
+        box.innerHTML = "<p class='empty'>Search isn't available here. It is built by <code>npm run build</code>; try <code>npm run preview</code>.</p>";
+        return;
+      }
+      var ui = new PagefindUI({ element: "#search", showSubResults: true, showImages: false, resetStyles: false });
+      // /search/?q=word opens with results, so the search can be linked to.
+      var q = new URLSearchParams(location.search).get("q");
+      if (q) ui.triggerSearch(q);
+    })();
+  </script>
+</Base>
