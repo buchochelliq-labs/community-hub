@@ -36,7 +36,34 @@ build but not in `npm run dev`. `/search/?q=word` opens with results.
 | `src/site.config.ts` | Name, tagline, links, sections |
 | `SITE_URL` (build environment) | Public address, for canonical links, RSS and the sitemap |
 | `MARKETPLACE_URL` (build environment) | The marketplace's address; the Marketplace links appear once it is set |
+| `GISCUS_REPO_ID`, `GISCUS_CATEGORY_ID` (build environment) | Comments and reactions under posts, via [giscus](https://giscus.app). Until they are set, posts link to Discussions |
+| `DIGEST_FORM_URL` (build environment) | An email service's sign-up form endpoint (it receives an `email` field). Until it is set, the home page offers RSS |
+| `src/lib/themes.ts` | The colour themes. Each sets the same tokens; add one by adding an entry |
 | `wrangler.jsonc` | Cloudflare deploy: static assets from `dist/`, no server code |
+
+## Themes and the personal touches
+
+The theme button in the header opens a picker like VS Code's: hover or use
+the arrow keys to preview, click or Enter to apply, type to filter. Before a
+visitor picks one, the site follows their system's light or dark setting.
+
+What a visitor follows, saves and has read stays in their own browser
+(`localStorage`, keys starting `hub:`), with no accounts and nothing sent
+anywhere. That covers the theme and text size, followed sections (the home
+page's Following filter), saved posts, where they stopped reading
+("Continue reading"), the posts that are new since their last visit, and the
+Community page's first-week checklist. The code is `src/scripts/hub.ts`.
+
+### Turning on comments
+
+1. In the repository's settings, turn on **Discussions** and add a category
+   called **Comments** (type: Announcement, so only giscus starts threads).
+2. Install the [giscus app](https://github.com/apps/giscus) on the repository.
+3. On [giscus.app](https://giscus.app), enter the repository and category;
+   copy `data-repo-id` and `data-category-id` into the build variables
+   `GISCUS_REPO_ID` and `GISCUS_CATEGORY_ID`.
+
+The comments follow the visitor's theme.
 
 ## Deploying to Cloudflare
 

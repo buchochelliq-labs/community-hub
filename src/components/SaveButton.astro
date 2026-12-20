@@ -1,0 +1,13 @@
+---
+/** Save for later: kept in the visitor's browser and listed on the home page. */
+interface Props {
+  id: string;
+  title: string;
+  url: string;
+  class?: string;
+}
+const { id, title, url, class: cls = "icon-btn" } = Astro.props;
+---
+<button type="button" class:list={[cls, "save-btn"]} data-save={id} data-title={title} data-url={url} aria-pressed="false" aria-label={`Save for later: ${title}`}>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+</button>

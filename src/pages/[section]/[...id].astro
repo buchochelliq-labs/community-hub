@@ -1,8 +1,10 @@
 ---
 import { getEntries, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
-import { sections, type SectionKey } from "../../site.config";
-import { allPosts, formatDate, readingMinutes, tagUrl, postUrl, type Post } from "../../lib/posts";
+import SaveButton from "../../components/SaveButton.astro";
+import Avatar from "../../components/Avatar.astro";
+import { site, sections, type SectionKey } from "../../site.config";
+import { allPosts, formatDate, readingMinutes, tagUrl, postUrl, postKey, type Post } from "../../lib/posts";
 
 export async function getStaticPaths() {
   const posts = await allPosts();
@@ -12,44 +14,107 @@ const { post } = Astro.props as { post: Post };
 const section = post.section as SectionKey;
 const { Content } = await render(post);
 const authors = await getEntries(post.data.authors);
-// Previous and next in the same section (and, for diaries, the same project).
-const siblings = (await allPosts()).filter(
+const url = postUrl(post);
+
+// Up next: the next older post in the same section (and, for diaries, the
+// same project); else the newest post elsewhere that shares a tag; else the
+// newest other post.
+const all = await allPosts();
+const others = all.filter((p) => postKey(p) !== postKey(post));
+const siblings = all.filter(
   (p) => p.section === section && (section !== "diaries" || p.data.project === post.data.project),
 );
-const i = siblings.findIndex((p) => p.id === post.id);
-const newer = siblings[i - 1];
-const older = siblings[i + 1];
+const i = siblings.findIndex((p) => postKey(p) === postKey(post));
+const upNext =
+  siblings[i + 1] ??
+  others.find((p) => p.data.tags.some((t) => post.data.tags.includes(t))) ??
+  others[0];
+const comments = site.giscus.repoId && site.giscus.categoryId ? site.giscus : undefined;
 ---
 <Base title={post.data.title} description={post.data.description} current={section} type="article">
-  <article class="post" data-pagefind-body>
-    <span hidden data-pagefind-filter="section">{sections[section].title}</span>
-    <span hidden data-pagefind-sort="date">{post.data.date.toISOString()}</span>
-    <header>
-      <p class="meta" data-pagefind-ignore>
-        <a class="kind" href={`/${section}/`}>{sections[section].singular}</a>
-        {post.data.project && <span class="project">{post.data.project}</span>}
-        {post.data.draft && <span class="draft">Draft</span>}
-      </p>
-      <h1>{post.data.title}</h1>
-      <p class="lede">{post.data.description}</p>
-      <p class="meta" data-pagefind-ignore>
-        <span>{authors.map((a, n) => (
-          <>{n > 0 && ", "}{a.data.github ? <a href={`https://github.com/${a.data.github}`}>{a.data.name}</a> : a.data.name}</>
-        ))}</span>
-        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
-        {post.data.updated && <span>Updated {formatDate(post.data.updated)}</span>}
-        <span>{readingMinutes(post)} min read</span>
-      </p>
-    </header>
-    <div class="prose">
-      <Content />
+  <div class="read-bar" aria-hidden="true"><span data-read-bar></span></div>
+  <header class="post-head">
+    <p class="chips centered">
+      <a class="chip" href={`/${section}/`}>{sections[section].singular}</a>
+      {post.data.pinned && <span class="chip chip-line">Pinned</span>}
+      {post.data.project && <span class="chip chip-line">{post.data.project}</span>}
+      {post.data.draft && <span class="chip chip-draft">Draft</span>}
+    </p>
+    <h1 class="display">{post.data.title}</h1>
+    <p class="lede">{post.data.description}</p>
+    <div class="post-byline">
+      <Avatar name={authors[0]?.data.name ?? "Buchochelliq Labs"} size={40} />
+      <span class="byline-name">{authors.map((a, n) => (
+        <>{n > 0 && ", "}{a.data.github ? <a href={`https://github.com/${a.data.github}`}>{a.data.name}</a> : a.data.name}</>
+      ))}</span>
+      <span aria-hidden="true">·</span>
+      <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+      {post.data.updated && <span>(updated {formatDate(post.data.updated)})</span>}
+      <span aria-hidden="true">·</span>
+      <span>{readingMinutes(post)} min read</span>
+      <button type="button" class="pill" data-follow={section} data-follow-name={sections[section].title} aria-pressed="false">
+        <span data-follow-label>Follow {sections[section].title}</span>
+      </button>
     </div>
-    {post.data.tags.length > 0 && (
-      <p class="tags">{post.data.tags.map((t) => <a href={tagUrl(t)}>#{t}</a>)}</p>
-    )}
-    {(newer || older) && <nav class="pager" aria-label="More posts" data-pagefind-ignore>
-      {newer ? <a href={postUrl(newer)}>← {newer.data.title}</a> : <span />}
-      {older ? <a href={postUrl(older)}>{older.data.title} →</a> : <span />}
-    </nav>}
-  </article>
+  </header>
+
+  <div class="post-layout">
+    <aside class="post-rail" aria-label="Post tools">
+      <SaveButton id={postKey(post)} title={post.data.title} url={url} class="rail-btn" />
+      <a class="rail-btn" href="#discussion" aria-label="Go to the discussion">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>
+      </a>
+      <button type="button" class="rail-btn" data-copy-link aria-label="Copy link">
+        <svg class="when-idle" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+        <svg class="when-done" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+      </button>
+      <div class="rail-group" role="group" aria-label="Text size">
+        <button type="button" class="rail-btn text-s" data-text-size="s" aria-label="Smaller text" aria-pressed="false">A</button>
+        <button type="button" class="rail-btn text-m" data-text-size="m" aria-label="Default text size" aria-pressed="true">A</button>
+        <button type="button" class="rail-btn text-l" data-text-size="l" aria-label="Larger text" aria-pressed="false">A</button>
+      </div>
+    </aside>
+
+    <article class="post" data-pagefind-body data-pagefind-meta={`title:${post.data.title}`} data-track-progress={postKey(post)} data-title={post.data.title}>
+      <span hidden data-pagefind-filter="section">{sections[section].title}</span>
+      <span hidden data-pagefind-sort="date">{post.data.date.toISOString()}</span>
+      <div class="prose">
+        <Content />
+      </div>
+      {post.data.tags.length > 0 && (
+        <p class="chips post-tags" data-pagefind-ignore>{post.data.tags.map((t) => <a class="chip chip-line" href={tagUrl(t)}>#{t}</a>)}</p>
+      )}
+
+      <section id="discussion" class="discussion" data-pagefind-ignore>
+        <h2 class="h-lg">Discussion</h2>
+        {comments ? (
+          <>
+            <p class="muted">React, ask a question, or say what you're working on. You'll need a GitHub account; the team reads every comment.</p>
+            <div class="giscus-box" data-giscus data-repo={comments.repo} data-repo-id={comments.repoId}
+              data-category={comments.category} data-category-id={comments.categoryId}></div>
+          </>
+        ) : (
+          <div class="card card-pad centered-box">
+            <p class="h-md">Got a question or a thought?</p>
+            <p class="muted">Bring it to Discussions. The team reads every thread.</p>
+            <a class="btn btn-accent" href={site.discussionsUrl}>Open Discussions</a>
+          </div>
+        )}
+      </section>
+
+      {upNext && (
+        <section class="up-next" data-pagefind-ignore>
+          <h2 class="h-lg">Up next</h2>
+          <a class="card-ink up-next-card" href={postUrl(upNext)}>
+            <span class="up-next-text">
+              <span class="eyebrow">{sections[upNext.section].singular} · {formatDate(upNext.data.date, "short")}</span>
+              <strong class="h-lg">{upNext.data.title}</strong>
+              <span class="soft">{upNext.data.description}</span>
+            </span>
+            <span class="btn btn-accent">Keep reading →</span>
+          </a>
+        </section>
+      )}
+    </article>
+  </div>
 </Base>

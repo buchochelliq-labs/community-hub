@@ -1,0 +1,100 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import Avatar from "../components/Avatar.astro";
+import { site } from "../site.config";
+
+const authors = await getCollection("authors");
+const steps = [
+  { key: "follow", title: "Follow a section or two", text: "Your Following feed on the home page shows just those." },
+  { key: "digest", title: site.digestFormUrl ? "Get the weekly digest" : "Follow along by RSS", text: site.digestFormUrl ? "One email on Friday, nothing else." : "Every section has its own feed." },
+  { key: "hello", title: "Say hello in Discussions", text: "Tell us what you're building." },
+  { key: "write", title: "Write your first post", text: "A diary entry counts. It's just Markdown." },
+];
+const ways = [
+  { title: "Join the discussion", text: "Questions, show-and-tell and ideas, in the open on GitHub Discussions.", cta: "Open Discussions", href: site.discussionsUrl, step: "hello",
+    icon: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" },
+  { title: "Write a post", text: "Every post is a Markdown file, so a post is a pull request.", cta: "Read the guide", href: "/articles/writing-for-the-hub/",
+    icon: "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" },
+  { title: "Keep a diary", text: "Building something? Log your progress week by week.", cta: "Read the diaries", href: "/diaries/",
+    icon: "M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z M8 9h8 M8 13h6" },
+  { title: "Stay in the loop", text: site.digestFormUrl ? "The Friday digest, or RSS for every section." : "RSS for everything, or for each section.", cta: site.digestFormUrl ? "Subscribe" : "Get the feed", href: site.digestFormUrl ? "/#digest" : "/rss.xml",
+    icon: "M4 11a9 9 0 0 1 9 9 M4 4a16 16 0 0 1 16 16 M5 19h.01" },
+];
+const rules = [
+  ["Assume good intent", "Everyone here is learning something."],
+  ["Credit generously", "Name the people whose work you build on."],
+  ["Keep it kind", "Critique the work, never the person."],
+];
+---
+<Base title="Community" description="How to join in: follow, discuss, write and keep a developer diary." current="community">
+  <div class="stack-xl">
+    <section class="welcome-hero">
+      <div class="welcome-text">
+        <h1 class="display">You belong here.</h1>
+        <p class="lede">The hub is better with you in it. Four small steps and it'll feel like yours: a feed that fits, posts that find you, and people who know your name.</p>
+      </div>
+      <div class="checklist" data-checklist>
+        <div class="row-between"><strong>Your first week</strong><span class="muted small" data-checklist-text>0 of {steps.length} done</span></div>
+        <span class="meter" aria-hidden="true"><span data-checklist-bar style="width:0%"></span></span>
+        {steps.map((s) => (
+          <button type="button" class="step" data-step={s.key} aria-pressed="false">
+            <span class="step-box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg></span>
+            <span class="step-text"><strong>{s.title}</strong><span class="muted small">{s.text}</span></span>
+          </button>
+        ))}
+        <p class="muted small">Ticks are kept in this browser only.</p>
+      </div>
+    </section>
+
+    <section class="stack">
+      <h2 class="h-xl">Ways to join in</h2>
+      <div class="grid-4">
+        {ways.map((w) => (
+          <a class="card card-pad way" href={w.href} data-marks-step={w.step}>
+            <span class="way-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={w.icon} /></svg></span>
+            <strong class="room-title">{w.title}</strong>
+            <span class="muted grow">{w.text}</span>
+            <span class="link-strong">{w.cta} →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <div class:list={["grid-2", { "grid-1": !site.communityCall }]}>
+      <section class="card card-pad stack">
+        <h2 class="h-lg">People who write here</h2>
+        <ul class="people">
+          {authors.map((a) => (
+            <li class="person">
+              <Avatar name={a.data.name} size={52} />
+              <span class="person-text"><strong>{a.data.name}</strong>{a.data.bio && <span class="muted small">{a.data.bio}</span>}</span>
+              {a.data.github && <a class="link-strong small" href={`https://github.com/${a.data.github}`}>GitHub</a>}
+            </li>
+          ))}
+          <li>
+            <a class="person person-new" href="/articles/writing-for-the-hub/#adding-yourself-as-an-author">
+              <span class="avatar avatar-new" aria-hidden="true" style="--size:52px">+</span>
+              <span class="person-text"><strong>This could be you</strong><span class="muted small">Add yourself to authors.yaml with your first post.</span></span>
+            </a>
+          </li>
+        </ul>
+      </section>
+      {site.communityCall && (
+        <section class="card-pad card-ink stack">
+          <span class="eyebrow">Community call</span>
+          <h2 class="h-lg">{site.communityCall.title}</h2>
+          <p class="soft">{site.communityCall.when} · Open to everyone. Bring questions, demos or just your curiosity.</p>
+          <div class="row"><a class="btn btn-accent" href={site.communityCall.url}>Join the call</a></div>
+        </section>
+      )}
+    </div>
+
+    <section class="card card-pad rules">
+      <h2 class="h-lg">How we talk to each other</h2>
+      <ul class="grid-3 plain">
+        {rules.map(([title, text]) => <li class="stack-xs"><strong>{title}</strong><span class="muted small">{text}</span></li>)}
+      </ul>
+    </section>
+  </div>
+</Base>

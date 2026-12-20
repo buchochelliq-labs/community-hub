@@ -3,8 +3,10 @@ import Base from "../layouts/Base.astro";
 ---
 <Base title="Search" description="Search every announcement, article, blog post and diary entry." current="search">
   <header class="page-head">
-    <h1>Search</h1>
-    <p class="lede">Every announcement, article, blog post and diary entry.</p>
+    <div>
+      <h1 class="display">Search</h1>
+      <p class="lede">Every announcement, article, blog post and diary entry. Press <kbd>/</kbd> on any page to come here.</p>
+    </div>
   </header>
   <!-- Pagefind indexes the built site (npm run build); in npm run dev there is no index yet. -->
   <div id="search" class="search">

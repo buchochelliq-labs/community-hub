@@ -1,0 +1,68 @@
+/**
+ * The colour themes. Every theme sets the same tokens, which global.css uses
+ * as CSS variables (--bg, --surface, …). Add a theme by adding an entry.
+ * Text colours (fg, muted, accent on bg and surface; accentFg on accent)
+ * keep WCAG AA contrast.
+ */
+export interface Theme {
+  id: string;
+  name: string;
+  kind: "light" | "dark";
+  /** Shown next to the name in the theme picker. */
+  label: string;
+  /** giscus's built-in theme that best matches, for the comments frame. */
+  giscus: string;
+  tokens: {
+    bg: string;
+    surface: string;
+    fg: string;
+    muted: string;
+    line: string;
+    accent: string;
+    accentFg: string;
+    accentSoft: string;
+    accent2: string;
+    scrim: string;
+  };
+}
+
+export const themes: Theme[] = [
+  { id: "daylight", name: "Daylight", kind: "light", label: "Light", giscus: "light",
+    tokens: { bg: "#f6f7fb", surface: "#ffffff", fg: "#161a23", muted: "#576070", line: "#e3e6ee", accent: "#4f46e5", accentFg: "#ffffff", accentSoft: "#ecebff", accent2: "#f97362", scrim: "rgba(20,24,32,.4)" } },
+  { id: "parchment", name: "Parchment", kind: "light", label: "Light", giscus: "light",
+    tokens: { bg: "#f8f2e6", surface: "#fffaf0", fg: "#33291d", muted: "#685a45", line: "#e6dcc6", accent: "#b0461a", accentFg: "#ffffff", accentSoft: "#f6e2cf", accent2: "#3f7d6b", scrim: "rgba(51,41,29,.4)" } },
+  { id: "midnight", name: "Midnight", kind: "dark", label: "Dark", giscus: "dark",
+    tokens: { bg: "#0e1016", surface: "#171a22", fg: "#eceef3", muted: "#9aa1ae", line: "#272b36", accent: "#9b8cff", accentFg: "#0e1016", accentSoft: "#231f45", accent2: "#ff8f7a", scrim: "rgba(0,0,0,.6)" } },
+  { id: "harbor", name: "Harbor", kind: "dark", label: "Dark", giscus: "dark_dimmed",
+    tokens: { bg: "#1b2230", surface: "#232c3c", fg: "#e5eaf2", muted: "#a6b0c1", line: "#344055", accent: "#6fd0c9", accentFg: "#0d2224", accentSoft: "#1f4248", accent2: "#f2b56b", scrim: "rgba(0,0,0,.55)" } },
+  { id: "ember", name: "Ember", kind: "dark", label: "Dark", giscus: "dark",
+    tokens: { bg: "#191614", surface: "#231f1c", fg: "#f3ede6", muted: "#b5ab9f", line: "#3a332d", accent: "#ff9f5a", accentFg: "#1a120b", accentSoft: "#3b2817", accent2: "#8fd3a8", scrim: "rgba(0,0,0,.6)" } },
+  { id: "contrast", name: "High contrast", kind: "dark", label: "Dark · high contrast", giscus: "dark_high_contrast",
+    tokens: { bg: "#000000", surface: "#0b0b0b", fg: "#ffffff", muted: "#dcdcdc", line: "#ffffff", accent: "#ffd60a", accentFg: "#000000", accentSoft: "#2b2500", accent2: "#4cc9f0", scrim: "rgba(0,0,0,.75)" } },
+];
+
+/** Used before a visitor picks one, by their system's light or dark setting. */
+export const defaultThemes = { light: "daylight", dark: "midnight" } as const;
+
+const kebab = (s: string) => s.replace(/[A-Z]|\d+/g, (c) => "-" + c.toLowerCase());
+
+const vars = (t: Theme) =>
+  Object.entries(t.tokens).map(([k, v]) => `--${kebab(k)}:${v}`).join(";") + `;color-scheme:${t.kind}`;
+const byId = (id: string) => themes.find((t) => t.id === id)!;
+
+/**
+ * One rule per theme ([data-theme="midnight"] { --bg: …; … }), plus the
+ * defaults for a page whose script hasn't run (or can't).
+ */
+export function themeCss(): string {
+  return [
+    `:root{${vars(byId(defaultThemes.light))}}`,
+    `@media (prefers-color-scheme: dark){:root:not([data-theme]){${vars(byId(defaultThemes.dark))}}}`,
+    ...themes.map((t) => `[data-theme="${t.id}"]{${vars(t)}}`),
+    // Code blocks: Shiki renders both palettes; dark themes take its dark one.
+    themes
+      .filter((t) => t.kind === "dark")
+      .map((t) => `[data-theme="${t.id}"] .astro-code,[data-theme="${t.id}"] .astro-code span`)
+      .join(",") + "{color:var(--shiki-dark)!important;background-color:var(--shiki-dark-bg)!important}",
+  ].join("\n");
+}
