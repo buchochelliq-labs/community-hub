@@ -31,7 +31,7 @@ const upNext =
   others[0];
 const comments = site.giscus.repoId && site.giscus.categoryId ? site.giscus : undefined;
 ---
-<Base title={post.data.title} description={post.data.description} current={section} type="article">
+<Base title={post.data.title} description={post.data.description} current={section} type="article" image={`/og/${postKey(post)}.png`}>
   <div class="read-bar" aria-hidden="true"><span data-read-bar></span></div>
   <header class="post-head">
     <p class="chips centered">

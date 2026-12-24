@@ -34,12 +34,20 @@ build but not in `npm run dev`. `/search/?q=word` opens with results.
 | Where | What |
 |---|---|
 | `src/site.config.ts` | Name, tagline, links, sections |
-| `SITE_URL` (build environment) | Public address, for canonical links, RSS and the sitemap |
+| `SITE_URL` (build environment) | Public address, for canonical links, share cards, RSS and the sitemap |
 | `MARKETPLACE_URL` (build environment) | The marketplace's address; the Marketplace links appear once it is set |
 | `GISCUS_REPO_ID`, `GISCUS_CATEGORY_ID` (build environment) | Comments and reactions under posts, via [giscus](https://giscus.app). Until they are set, posts link to Discussions |
 | `DIGEST_FORM_URL` (build environment) | An email service's sign-up form endpoint (it receives an `email` field). Until it is set, the home page offers RSS |
 | `src/lib/themes.ts` | The colour themes. Each sets the same tokens; add one by adding an entry |
 | `wrangler.jsonc` | Cloudflare deploy: static assets from `dist/`, no server code |
+
+## Share cards
+
+Each post gets a picture for link previews in chats and on social media,
+with its title, description, authors and date. Other pages share one card.
+They are drawn at build time (`src/lib/share-card.ts`) and served from
+`/og/`; there is nothing to do when writing a post. Link previews need full
+addresses, so they only work once `SITE_URL` is set.
 
 ## Themes and the personal touches
 
